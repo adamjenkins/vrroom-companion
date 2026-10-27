@@ -2,6 +2,8 @@
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
 // vrroom-sync: wire protocol 'vrroom-sync.1', server side (client frame parser, server frame builders).
 
+import {MAX_OP_DATA} from './sculptcodec.js';
+
 /** WebSocket subprotocol of this protocol version. */
 export const SUBPROTOCOL = 'vrroom-sync.1';
 
@@ -22,6 +24,27 @@ export const MAX_DATA = 2048;
 
 /** Largest app-level ping number. */
 export const MAX_PING = 2147483647;
+
+/** Largest op frame accepted from a client, in bytes (sculpting extension). */
+export const MAX_OP_FRAME = 2048;
+
+/** Largest op string in an op frame, in characters (sculpting extension). */
+export const MAX_OP = MAX_OP_DATA;
+
+/** Largest replay start (a room's op sequence number never exceeds it). */
+export const MAX_REPLAY_FROM = Number.MAX_SAFE_INTEGER;
+
+/** Largest ops frame of a replay, in bytes (sculpting extension). */
+export const MAX_REPLAY_FRAME = 512 * 1024;
+
+/** Start of a live ops frame; entries (opEntry strings, comma-separated) and OPS_END follow. */
+export const OPS_START = '{"t":"ops","ops":[';
+
+/** Start of a replay ops frame. */
+export const REPLAY_START = '{"t":"ops","r":1,"ops":[';
+
+/** End of an ops frame. */
+export const OPS_END = ']}';
 
 /** Close codes (build contract §2.4). */
 export const CLOSE = Object.freeze({
@@ -73,7 +96,11 @@ export const parseClient = (data, isBinary) => {
         return null;
     }
     const text = typeof data === 'string' ? data : Buffer.isBuffer(data) ? data.toString('utf8') : null;
-    if (text === null || Buffer.byteLength(text, 'utf8') > MAX_FRAME) {
+    if (text === null) {
+        return null;
+    }
+    const bytes = Buffer.byteLength(text, 'utf8');
+    if (bytes > MAX_FRAME) {
         return null;
     }
     let frame;
@@ -115,6 +142,16 @@ export const parseClient = (data, isBinary) => {
             return {t: 'ping', n: frame.n};
         case 'leave':
             return {t: 'leave'};
+        case 'op':
+            if (bytes > MAX_OP_FRAME || typeof frame.d !== 'string' || frame.d.length < 1 || frame.d.length > MAX_OP) {
+                return null;
+            }
+            return {t: 'op', d: frame.d};
+        case 'replay':
+            if (!Number.isSafeInteger(frame.from) || frame.from < 0 || frame.from > MAX_REPLAY_FROM) {
+                return null;
+            }
+            return {t: 'replay', from: frame.from};
         default:
             return UNKNOWN;
     }
@@ -131,20 +168,28 @@ const peerInfo = (peer) => ({p: peer.sub, name: peer.name, kind: peer.kind});
 /**
  * welcome frame.
  *
- * @param {{self: Object, max: number, peers: Object[], exp: number, posehz: number}} data self and
- *     peers are peer objects ({sub, name, kind, state}).
+ * @param {{self: Object, max: number, peers: Object[], exp: number, posehz: number,
+ *     sculpt: ({epoch: string, seq: number}|undefined)}} data self and peers are peer objects
+ *     ({sub, name, kind, state}); sculpt is the room instance's op epoch and sequence number
+ *     (left out of the frame when not given).
  * @returns {string}
  */
-export const welcome = ({self, max, peers, exp, posehz}) => JSON.stringify({
-    t: 'welcome',
-    protocol: PROTOCOL_VERSION,
-    server: SERVER_VERSION,
-    self: peerInfo(self),
-    room: {max},
-    peers: peers.map((peer) => Object.assign(peerInfo(peer), {s: peer.state || null})),
-    exp,
-    posehz,
-});
+export const welcome = ({self, max, peers, exp, posehz, sculpt}) => {
+    const frame = {
+        t: 'welcome',
+        protocol: PROTOCOL_VERSION,
+        server: SERVER_VERSION,
+        self: peerInfo(self),
+        room: {max},
+        peers: peers.map((peer) => Object.assign(peerInfo(peer), {s: peer.state || null})),
+        exp,
+        posehz,
+    };
+    if (sculpt) {
+        frame.sculpt = {epoch: sculpt.epoch, seq: sculpt.seq};
+    }
+    return JSON.stringify(frame);
+};
 
 /**
  * join frame.
@@ -203,3 +248,39 @@ export const pong = (n) => JSON.stringify({t: 'pong', n});
  * @returns {string}
  */
 export const error = (code) => JSON.stringify({t: 'error', code});
+
+/**
+ * One entry of an ops frame, serialised: {n, p, d}.
+ *
+ * @param {number} n Op sequence number in the room.
+ * @param {string} p Peer id of the sender (the op's author).
+ * @param {string} d Op string (checked by sculptcodec).
+ * @returns {string}
+ */
+export const opEntry = (n, p, d) => JSON.stringify({n, p, d});
+
+/**
+ * ops frame from serialised entries.
+ *
+ * @param {string[]} entries opEntry strings, in sequence order.
+ * @param {boolean} [replay] Whether the frame answers a replay (adds r: 1).
+ * @returns {string}
+ */
+export const ops = (entries, replay = false) => (replay ? REPLAY_START : OPS_START) + entries.join(',') + OPS_END;
+
+/**
+ * replayed frame: the replay is complete up to seq; live ops follow.
+ *
+ * @param {number} seq The room's op sequence number.
+ * @returns {string}
+ */
+export const replayed = (seq) => JSON.stringify({t: 'replayed', seq});
+
+/**
+ * gap frame: the ring no longer holds op from + 1.
+ *
+ * @param {number} from The replay start the client asked for (or reached).
+ * @param {number} first Oldest sequence number held, or seq + 1 when the ring is empty.
+ * @returns {string}
+ */
+export const gap = (from, first) => JSON.stringify({t: 'gap', from, first});

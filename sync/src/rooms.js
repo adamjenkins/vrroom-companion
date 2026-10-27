@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
-// vrroom-sync: rooms and peers, in memory only while used (capacity, replace, away grace, pose batching).
+// vrroom-sync: rooms and peers, in memory only while used (capacity, replace, away grace, pose batching,
+// the sequenced op ring of collaborative sculpting).
 
+import {randomBytes} from 'node:crypto';
 import * as Protocol from './protocol.js';
 
 const {CLOSE} = Protocol;
@@ -15,6 +17,22 @@ export const SKIP_BUFFERED = 262144;
 /** Buffered bytes above which a session is closed as a slow consumer. */
 export const MAX_BUFFERED = 4 * 1024 * 1024;
 
+/** Most ops a room's ring keeps (the oldest are dropped). */
+export const RING_MAX_OPS = 50000;
+
+/** Most bytes of serialised entries a room's ring keeps (the oldest are dropped). */
+export const RING_MAX_BYTES = 16 * 1024 * 1024;
+
+/** Dropped ring slots after which the ring array is compacted. */
+const RING_COMPACT = 4096;
+
+/**
+ * A new random room instance epoch: 16 lowercase hex characters.
+ *
+ * @returns {string}
+ */
+export const newEpoch = () => randomBytes(8).toString('hex');
+
 /**
  * Session interface used by Rooms (src/session.js implements it; tests use fakes):
  * - send(frame: string): void — send if open;
@@ -23,6 +41,14 @@ export const MAX_BUFFERED = 4 * 1024 * 1024;
  * - fail(code: number): void — remove the peer (reason 'removed') and close;
  * - bufferedAmount: number;
  * - seen: Map<string, number> — pose sequence last sent per peer (set by attach).
+ *
+ * Sculpting ops (mod_vrsculpt): every room instance has a random `epoch` and an op sequence number
+ * `seq` (0 when the room is created; a room created after it emptied is a new instance). Each op gets
+ * n = ++seq and is kept in the room's ring. A peer receives live ops only once it is `live`: after a
+ * replay it asked for has completed (replayed frame). Before that, and while its replay runs, the ops
+ * reach it through the replay, so every peer sees each op once and in sequence order. A replay is
+ * sent in frames of at most MAX_REPLAY_FRAME bytes, paced by the session's buffered amount (the pose
+ * tick continues it), so that it never makes the session a slow consumer.
  */
 
 /**
@@ -38,8 +64,9 @@ export class Rooms {
      * @param {Object} [options.hooks] Extension host ({emit}).
      * @param {Object} [options.livekit] LiveKit admin ({enabled, removeParticipant}).
      * @param {Object} [options.log] Logger.
+     * @param {function(): string} [options.epoch] Room instance epoch generator (tests inject one).
      */
-    constructor({maxRoomPeers, maxRooms, graceMs, poseHz, hooks = null, livekit = null, log = null}) {
+    constructor({maxRoomPeers, maxRooms, graceMs, poseHz, hooks = null, livekit = null, log = null, epoch = newEpoch}) {
         this.maxRoomPeers = maxRoomPeers;
         this.maxRooms = maxRooms;
         this.graceMs = graceMs;
@@ -47,6 +74,7 @@ export class Rooms {
         this.hooks = hooks;
         this.livekit = livekit;
         this.log = log;
+        this.makeEpoch = epoch;
         /** @type {Map<string, Object>} room key (iss \n room) → room */
         this.rooms = new Map();
         /** @type {Map<string, string>} iss \n sub → room key */
@@ -110,7 +138,14 @@ export class Rooms {
      */
     sendWelcome(room, peer, exp) {
         const others = [...room.peers.values()].filter((other) => other.sub !== peer.sub);
-        peer.session.send(Protocol.welcome({self: peer, max: room.max, peers: others, exp, posehz: this.poseHz}));
+        peer.session.send(Protocol.welcome({
+            self: peer,
+            max: room.max,
+            peers: others,
+            exp,
+            posehz: this.poseHz,
+            sculpt: {epoch: room.epoch, seq: room.seq},
+        }));
     }
 
     /**
@@ -134,6 +169,9 @@ export class Rooms {
             const old = peer.session;
             peer.session = session;
             peer.awayUntil = 0;
+            // A new connection starts without ops: it asks for a replay first.
+            peer.live = false;
+            peer.replay = null;
             room.max = cap;
             session.attach(room, peer);
             if (old && old !== session) {
@@ -167,7 +205,16 @@ export class Rooms {
         }
 
         if (!room) {
-            room = {key, iss: claims.iss, room: claims.room, max: cap, peers: new Map()};
+            room = {
+                key,
+                iss: claims.iss,
+                room: claims.room,
+                max: cap,
+                peers: new Map(),
+                epoch: this.makeEpoch(),
+                seq: 0,
+                ring: {items: [], start: 0, first: 1, bytes: 0},
+            };
             this.rooms.set(key, room);
             this.emit('roomOpened', {room: Rooms.roomView(room)});
         }
@@ -182,6 +229,8 @@ export class Rooms {
             poseAt: 0,
             poseSeq: 0,
             state: null,
+            live: false,
+            replay: null,
         };
         room.peers.set(peer.sub, peer);
         this.index.set(peerkey, key);
@@ -288,6 +337,125 @@ export class Rooms {
     }
 
     /**
+     * Number of ops a room's ring holds.
+     *
+     * @param {Object} room
+     * @returns {number}
+     */
+    static ringSize(room) {
+        return room.ring.items.length - room.ring.start;
+    }
+
+    /**
+     * Drop the oldest op of a room's ring.
+     *
+     * @param {Object} room
+     */
+    static dropOldest(room) {
+        const ring = room.ring;
+        ring.bytes -= ring.items[ring.start].length;
+        ring.items[ring.start] = undefined;
+        ring.start += 1;
+        ring.first += 1;
+        if (ring.start >= RING_COMPACT && ring.start * 2 >= ring.items.length) {
+            ring.items = ring.items.slice(ring.start);
+            ring.start = 0;
+        }
+    }
+
+    /**
+     * Sequence an op (already shape-checked): give it the next number, keep it in the ring and send it
+     * to every live peer of the room, the sender included.
+     *
+     * @param {Object} room
+     * @param {Object} peer Sender, the op's author.
+     * @param {string} op Op string from sculptcodec.checkOp().
+     * @returns {number} The op's sequence number.
+     */
+    appendOp(room, peer, op) {
+        room.seq += 1;
+        const n = room.seq;
+        const entry = Protocol.opEntry(n, peer.sub, op);
+        const ring = room.ring;
+        ring.items.push(entry);
+        ring.bytes += entry.length;
+        while (Rooms.ringSize(room) > RING_MAX_OPS || ring.bytes > RING_MAX_BYTES) {
+            Rooms.dropOldest(room);
+        }
+        const frame = Protocol.ops([entry]);
+        for (const other of room.peers.values()) {
+            if (other.live && other.session) {
+                other.session.send(frame);
+            }
+        }
+        return n;
+    }
+
+    /**
+     * A peer asks for every op after `from`. Any replay of the peer in progress is replaced, and the
+     * peer receives no live ops until this one has completed.
+     *
+     * @param {Object} room
+     * @param {Object} peer
+     * @param {number} from Integer ≥ 0.
+     */
+    requestReplay(room, peer, from) {
+        peer.live = false;
+        peer.replay = {next: from + 1};
+        this.pumpReplay(room, peer);
+    }
+
+    /**
+     * Continue a peer's replay while its session's buffer allows: ops frames of at most
+     * MAX_REPLAY_FRAME bytes, then replayed (the peer becomes live), or gap when the ring no longer
+     * holds the next op.
+     *
+     * @param {Object} room
+     * @param {Object} peer
+     */
+    pumpReplay(room, peer) {
+        const session = peer.session;
+        const job = peer.replay;
+        if (!job || !session) {
+            return;
+        }
+        const ring = room.ring;
+        const overhead = Protocol.REPLAY_START.length + Protocol.OPS_END.length;
+        for (;;) {
+            if (job.next > room.seq) {
+                peer.replay = null;
+                peer.live = true;
+                session.send(Protocol.replayed(room.seq));
+                return;
+            }
+            if (job.next < ring.first) {
+                // Evicted before or while replaying (or the ring is empty: first = seq + 1).
+                peer.replay = null;
+                session.send(Protocol.gap(job.next - 1, ring.first));
+                return;
+            }
+            if (session.bufferedAmount > SKIP_BUFFERED) {
+                return;
+            }
+            const entries = [];
+            let size = overhead;
+            let index = ring.start + (job.next - ring.first);
+            while (index < ring.items.length) {
+                const entry = ring.items[index];
+                const extra = entry.length + (entries.length > 0 ? 1 : 0);
+                if (entries.length > 0 && size + extra > Protocol.MAX_REPLAY_FRAME) {
+                    break;
+                }
+                entries.push(entry);
+                size += extra;
+                index += 1;
+            }
+            job.next += entries.length;
+            session.send(Protocol.ops(entries, true));
+        }
+    }
+
+    /**
      * Remove peers whose away grace has run out.
      *
      * @param {number} now ms
@@ -314,6 +482,11 @@ export class Rooms {
     tick(now) {
         const slow = [];
         for (const room of this.rooms.values()) {
+            for (const peer of room.peers.values()) {
+                if (peer.replay) {
+                    this.pumpReplay(room, peer);
+                }
+            }
             if (room.peers.size < 2) {
                 continue;
             }

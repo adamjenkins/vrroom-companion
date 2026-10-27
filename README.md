@@ -367,8 +367,11 @@ Reconnection waits 1, 2, 4, 8, then 15 seconds between attempts and gives up aft
 - **vrroom-sync** sees, while a person is in a room: a pseudonymous peer id (made by Moodle from the
   user and activity with a secret salt; it is not the user id), the full name, whether it is an
   attempt or a teacher's preview, the latest position and state, and the browser's IP address
-  (through the proxy, as the connection's source). Nothing is written to disk; everything is gone
-  when the room is empty.
+  (through the proxy, as the connection's source). In a sculpting room (mod_vrsculpt), it also keeps
+  up to 50 000 recent sculpting operations in memory (geometry only, each stamped with the sender's
+  pseudonymous peer id) so that people who join late can catch up; see
+  [sync/README.md](sync/README.md). Nothing is written to disk; everything is gone when the room is
+  empty.
 - **LiveKit** sees the same peer id and name, the IP address, and the voice while the microphone is
   on. It relays voice and records nothing.
 - **Other participants** see the name, position, state and voice, but **not** the IP address.

@@ -2,13 +2,19 @@
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
 // vrroom-sync: token-bucket rate limits (time injected, so tests control the clock).
 
-/** Per-session limits (build contract §6.6): rate per second and burst. */
+/**
+ * Per-session limits (build contract §6.6): rate per second and burst. Op frames of the sculpting
+ * extension take from `op` instead of `all` (60 per second, burst 120); `replay` limits replay
+ * requests, each of which may send up to the whole op ring.
+ */
 export const LIMITS = Object.freeze({
     all: Object.freeze({rate: 40, burst: 80}),
     pose: Object.freeze({rate: 20, burst: 20}),
     state: Object.freeze({rate: 4, burst: 8}),
     auth: Object.freeze({rate: 0.1, burst: 1}),
     ping: Object.freeze({rate: 1, burst: 2}),
+    op: Object.freeze({rate: 60, burst: 120}),
+    replay: Object.freeze({rate: 1, burst: 5}),
 });
 
 /** Global challenge limit: 10 per minute, burst 10. */
@@ -73,7 +79,7 @@ export const createAbuseCounter = (limit = ABUSE_DROPS, windowms = ABUSE_WINDOW_
  * The set of per-session buckets.
  *
  * @param {number} now Current time in ms.
- * @returns {{all: Object, pose: Object, state: Object, auth: Object, ping: Object}}
+ * @returns {{all: Object, pose: Object, state: Object, auth: Object, ping: Object, op: Object, replay: Object}}
  */
 export const createSessionLimits = (now) => {
     const buckets = {};

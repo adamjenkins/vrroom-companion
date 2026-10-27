@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
-// vrroom-sync: one client WebSocket — hello, token checks, rate limits, frame handling, deadlines.
+// vrroom-sync: one client WebSocket — hello, token checks, rate limits, frame handling (incl. sculpting
+// ops and replays), deadlines.
 
 import {decode, encode} from './codec.js';
 import {verify, MAX_LIFETIME} from './jwt.js';
 import * as Protocol from './protocol.js';
 import {createAbuseCounter, createSessionLimits} from './ratelimit.js';
+import {checkOp} from './sculptcodec.js';
 
 const {CLOSE} = Protocol;
 
@@ -211,14 +213,20 @@ export class Session {
             return;
         }
         const now = this.now();
-        if (!this.limits.all.take(now)) {
+        const frame = Protocol.parseClient(data, isBinary);
+        // Op frames of a joined session have their own bucket (60/s, burst 120); everything else,
+        // and anything before hello, takes from the all-frames bucket.
+        const isOp = this.phase === 'joined' && frame !== null && frame !== Protocol.UNKNOWN && frame.t === 'op';
+        if (!(isOp ? this.limits.op : this.limits.all).take(now)) {
             if (this.abuse.add(now)) {
                 this.send(Protocol.error('ratelimited'));
                 this.fail(CLOSE.RATE);
+            } else if (isOp) {
+                // The op was not sequenced: the client keeps it pending and sends it again later.
+                this.send(Protocol.error('ratelimited'));
             }
             return;
         }
-        const frame = Protocol.parseClient(data, isBinary);
         if (this.phase === 'pending') {
             if (frame === null || frame === Protocol.UNKNOWN || frame.t !== 'hello') {
                 this.send(Protocol.error('protocol'));
@@ -263,6 +271,17 @@ export class Session {
             case 'leave':
                 this.malformed = 0;
                 this.end(CLOSE.NORMAL, 'left');
+                return;
+            case 'op':
+                this.onOp(frame.d);
+                return;
+            case 'replay':
+                this.malformed = 0;
+                if (!this.limits.replay.take(now)) {
+                    this.send(Protocol.error('ratelimited'));
+                    return;
+                }
+                this.onReplay(frame.from);
                 return;
             default:
                 // A second hello: protocol misuse.
@@ -367,6 +386,36 @@ export class Session {
         } else {
             this.rooms.setState(this.room, this.peer, clean);
         }
+    }
+
+    /**
+     * op: check the shape, then let the room sequence it and send it to everyone (the sender too).
+     *
+     * @param {string} data
+     */
+    onOp(data) {
+        if (!this.joined) {
+            return;
+        }
+        const clean = checkOp(data);
+        if (clean === null) {
+            this.onMalformed();
+            return;
+        }
+        this.malformed = 0;
+        this.rooms.appendOp(this.room, this.peer, clean);
+    }
+
+    /**
+     * replay: send the ops after `from` (or a gap), then live ops.
+     *
+     * @param {number} from
+     */
+    onReplay(from) {
+        if (!this.joined) {
+            return;
+        }
+        this.rooms.requestReplay(this.room, this.peer, from);
     }
 
     /**
