@@ -5,7 +5,8 @@
 /**
  * An op is a JSON object (mod_vrsculpt build contract §3) with these keys, in this order:
  * k kind, a author, s stroke id, i op index, p position [x, y, z], r radius, st strength,
- * d displacement [dx, dy, dz], x axis [x, y, z], g angle, t target stroke id.
+ * d displacement [dx, dy, dz], x axis [x, y, z], g angle, t target stroke id, m mirror flag (1),
+ * sh shape name, tx text.
  *
  * The server checks the shape only (types, integer ranges, vector lengths, the kind); the value
  * ranges are the clients' business, which apply every op through the same deterministic checks.
@@ -14,8 +15,8 @@
  */
 
 /** Op kinds. */
-export const OP_KINDS = Object.freeze(['add', 'carve', 'smooth', 'grab', 'twist', 'end', 'undo', 'redo', 'lock',
-    'unlock', 'save']);
+export const OP_KINDS = Object.freeze(['add', 'carve', 'smooth', 'grab', 'twist', 'inflate', 'pinch', 'flatten',
+    'shape', 'cutshape', 'end', 'undo', 'redo', 'lock', 'unlock', 'save']);
 
 /** Largest op string (the `d` of an op frame), in characters. */
 export const MAX_OP_DATA = 1024;
@@ -27,7 +28,11 @@ const MAX_INT = 2147483647;
 const MAX_AUTHOR = 40;
 
 /** Integer keys (1..MAX_INT). */
-const INT_KEYS = Object.freeze(['s', 'i', 't']);
+const INT_KEYS = Object.freeze(['s', 'i', 't', 'm']);
+
+/** String keys, and their longest length (printable ASCII only). */
+const STRING_KEYS = Object.freeze(['sh', 'tx']);
+const MAX_STRING = 40;
 
 /** Three-component vector keys. */
 const VECTOR_KEYS = Object.freeze(['p', 'd', 'x']);
@@ -36,7 +41,7 @@ const VECTOR_KEYS = Object.freeze(['p', 'd', 'x']);
 const NUMBER_KEYS = Object.freeze(['r', 'st', 'g']);
 
 /** Keys kept in a relayed op, in contract order (`a` is left out on purpose). */
-const ORDER = Object.freeze(['k', 's', 'i', 'p', 'r', 'st', 'd', 'x', 'g', 't']);
+const ORDER = Object.freeze(['k', 's', 'i', 'p', 'r', 'st', 'd', 'x', 'g', 't', 'm', 'sh', 'tx']);
 
 /**
  * Whether a value is a finite number.
@@ -114,6 +119,11 @@ export const checkOp = (data) => {
             clean[key] = [field[0], field[1], field[2]];
         } else if (NUMBER_KEYS.includes(key)) {
             if (!isNumber(field)) {
+                return null;
+            }
+            clean[key] = field;
+        } else if (STRING_KEYS.includes(key)) {
+            if (typeof field !== 'string' || field.length > MAX_STRING || !/^[\x20-\x7e]*$/.test(field)) {
                 return null;
             }
             clean[key] = field;

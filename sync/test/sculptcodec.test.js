@@ -25,6 +25,12 @@ const GOOD = Object.freeze({
     smooth: {k: 'smooth', s: 3, i: 3, p: [0.1, 0.1, 0.1], r: 0.08, st: 0},
     grab: {k: 'grab', s: 4, i: 4, p: [0, 0.05, 0], r: 0.03, st: 1, d: [0.001, 0, -0.002]},
     twist: {k: 'twist', s: 5, i: 5, p: [0, 0, 0], r: 0.05, st: 0.8, x: [0, 1, 0], g: -0.25},
+    inflate: {k: 'inflate', s: 12, i: 12, p: [0, 0, 0], r: 0.02, st: 0.5, m: 1},
+    pinch: {k: 'pinch', s: 13, i: 13, p: [0, 0, 0], r: 0.02, st: 0.5},
+    flatten: {k: 'flatten', s: 14, i: 14, p: [0, 0.1, 0], r: 0.03, st: 0.5, x: [0, 1, 0], g: 0.1},
+    shape: {k: 'shape', s: 15, i: 15, p: [0, 0, 0], r: 0.03, st: 0.5, x: [0, 1, 0], g: 0, sh: 'cube'},
+    cutshape: {k: 'cutshape', s: 16, i: 16, p: [0, 0, 0], r: 0.02, st: 0.5, x: [0, 0, 1], g: 1.5, m: 1, sh: 'text',
+        tx: 'HI 2!'},
     end: {k: 'end', s: 5, i: 6},
     undo: {k: 'undo', i: 7, t: 5},
     redo: {k: 'redo', i: 8, t: 5},
@@ -33,7 +39,7 @@ const GOOD = Object.freeze({
     save: {k: 'save', i: 11},
 });
 
-test('the op kinds are the eleven kinds of the contract', () => {
+test('the op kinds are the sixteen kinds of the contract', () => {
     assert.deepEqual([...OP_KINDS].sort(), Object.keys(GOOD).sort());
     assert.equal(isOpKind('add'), true);
     assert.equal(isOpKind('erase'), false);
@@ -86,6 +92,12 @@ test('malformed ops give null', () => {
         {k: 'twist', g: null},
         {k: 'add', a: 7},
         {k: 'add', a: 'x'.repeat(41)},
+        {k: 'shape', sh: 5},
+        {k: 'shape', sh: 'x'.repeat(41)},
+        {k: 'shape', sh: 'text', tx: 'caf\u00e9'},
+        {k: 'shape', sh: 'text', tx: 'a\nb'},
+        {k: 'add', m: 0},
+        {k: 'add', m: true},
     ];
     for (const value of bad) {
         const text = typeof value === 'string' || value === undefined || value === null || typeof value === 'number' ?
