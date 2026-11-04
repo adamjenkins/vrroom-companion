@@ -42,7 +42,7 @@ export const newEpoch = () => randomBytes(8).toString('hex');
  * - bufferedAmount: number;
  * - seen: Map<string, number> — pose sequence last sent per peer (set by attach).
  *
- * Sculpting ops (mod_vrsculpt): every room instance has a random `epoch` and an op sequence number
+ * Sculpting ops (mod_vrmakerspace): every room instance has a random `epoch` and an op sequence number
  * `seq` (0 when the room is created; a room created after it emptied is a new instance). Each op gets
  * n = ++seq and is kept in the room's ring. A peer receives live ops only once it is `live`: after a
  * replay it asked for has completed (replayed frame). Before that, and while its replay runs, the ops

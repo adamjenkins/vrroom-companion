@@ -21,7 +21,7 @@ All notable changes to this stack are documented here. The format follows
 - LiveKit configuration template (no external-IP discovery, TURN off, log level `warn`).
 - nginx and Apache httpd reverse-proxy examples.
 - Install guide (`README.md`), Podman first.
-- `vrroom-sync` collaborative sculpting extension of protocol `vrroom-sync.1` for `mod_vrsculpt`
+- `vrroom-sync` collaborative sculpting extension of protocol `vrroom-sync.1` for `mod_vrmakerspace`
   (`sync/README.md`): client frames `op` (shape-checked by `sync/src/sculptcodec.js`, at most 1024
   characters in a frame of at most 2048 bytes, 60 per second with a burst of 120, error
   `ratelimited` beyond) and `replay {from}`; server frames `ops` (live, to every peer that has
@@ -29,6 +29,11 @@ All notable changes to this stack are documented here. The format follows
   `gap {from, first}`; `welcome.sculpt {epoch, seq}` with a random 16-hex epoch per room instance;
   a per-room op ring of at most 50 000 operations and 16 MB, oldest dropped; replays paced by the
   session's buffered amount.
+- `vrroom-sync` mesh operations for `mod_vrmakerspace`'s Model method: `sculptcodec.js` accepts the
+  kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake` and the keys
+  `md`, `sm` (strings), `ids`, `e` (safe non-negative integers; `e` exactly two), `n` (integer) and
+  `sc` (three numbers). A relay without this drops those ops as malformed frames, 20 in a row closing
+  the session with 4000, so update it before people model in group work.
 
 ### Fixed
 

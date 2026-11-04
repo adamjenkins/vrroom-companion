@@ -14,8 +14,14 @@
 - An extension point in `vrroom-sync` for the Hubs observer bot of a later phase (not used yet).
 - `vrroom-sync` relays the camera flag (`cam`) of VR room's state messages again: its copy of the
   VR room codec had not been updated since webcams were added to live rooms.
-- Collaborative sculpting (`mod_vrsculpt` group work): `vrroom-sync` also orders the sculpting
+- Collaborative sculpting (`mod_vrmakerspace` group work): `vrroom-sync` also orders the sculpting
   operations of a room. Each operation gets a sequence number and goes to everyone in the room;
   people who join late or reconnect catch up from the last 50 000 operations (at most 16 MB) kept in
   memory while the room is in use. Backwards compatible with VR room clients
   (`sync/README.md`).
+- `vrroom-sync` relays the `hz` op of `mod_vrmakerspace`, with which someone joining from a saved state has the room restart
+  its undo records, so every copy of a piece stays the same.
+- Collaborative polygon modelling (`mod_vrmakerspace`): `vrroom-sync` also relays the mesh operations
+  of the Model method: selecting, adding shapes, moving, extruding, insetting, bevelling, loop cuts,
+  merging, deleting, filling, flipping, mirroring and turning a mesh into clay. An older relay drops
+  these operations, so update it before people model in group work.

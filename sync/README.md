@@ -9,10 +9,16 @@ dependency (`ws`), WebSocket subprotocol `vrroom-sync.1` on `/sync`.
 
 ## Collaborative sculpting extension
 
-The same protocol version carries the operations of the collaborative sculpting activity
-(`mod_vrsculpt`, group work through the companion service). The additions are backwards compatible:
-VR room clients never send the new frames and ignore the new `sculpt` key of `welcome`, and a client
-that never asks for a replay never receives an op.
+The same protocol version carries the operations of the collaborative making activity
+(`mod_vrmakerspace`, group work through the companion service): sculpting the clay and modelling the
+polygon mesh. The additions are backwards compatible: VR room clients never send the new frames and
+ignore the new `sculpt` key of `welcome`, and a client that never asks for a replay never receives an
+op.
+
+**Update the relay before people model in group work.** A relay older than the mesh kinds treats a
+mesh op as a malformed frame and drops it: the person who made the change still sees it, nobody else
+ever does, and it is gone when the page reloads. Twenty malformed frames in a row also close the
+session with 4000. Clay ops are not affected.
 
 ### Room instance
 
@@ -29,7 +35,7 @@ Client to server:
 
 | Frame | Rules |
 |---|---|
-| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save`; known keys only are kept (`m` an integer, `sh` and `tx` printable ASCII strings of at most 40 characters). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
+| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save` or the mesh kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake`; known keys only are kept (see Rules). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
 | `{t: 'replay', from}` | `from` an integer ≥ 0: send every op with `n > from`. 1 per second, burst 5. |
 
 Server to client:
@@ -45,12 +51,14 @@ Server to client:
 ### Rules
 
 - **Shape check only** (`src/sculptcodec.js`): the op must be a JSON object with a known kind and
-  well-typed fields — `s`, `i`, `t` integers 1..2147483647; `p`, `d`, `x` arrays of three finite
-  numbers; `r`, `st`, `g` finite numbers; `a` (if present) a string of at most 40 characters. Value
-  ranges are checked by every client, which applies ops through the same deterministic code. The op
-  is rebuilt from the known keys in contract order **without `a`**: the author is the sender's peer
-  id `p`, never what a browser claims. Unknown keys are dropped. A malformed op counts as a malformed
-  frame (20 in a row close the session with 4000).
+  well-typed fields — `s`, `i`, `t`, `m`, `n` integers 1..2147483647; `p`, `d`, `x`, `sc` arrays of
+  three finite numbers; `r`, `st`, `g` finite numbers; `sh`, `tx`, `md`, `sm` printable ASCII strings
+  of at most 40 characters; `ids` an array of safe non-negative integers (mesh element ids, up to
+  2^53 − 1), `e` two of them; `a` (if present) a string of at most 40 characters. Value ranges are
+  checked by every client, which applies ops through the same deterministic code. The op
+  is rebuilt from the known keys in contract order (`k s i p r st d x g t m sh tx md sm ids e n sc`)
+  **without `a`**: the author is the sender's peer id `p`, never what a browser claims. Unknown keys
+  are dropped. A malformed op counts as a malformed frame (20 in a row close the session with 4000).
 - **Sequencing:** the server gives each accepted op `n = ++seq` and appends `{n, p, d}` to the room's
   ring, which keeps at most **50 000 ops and 16 MB** of serialised entries, dropping the oldest.
 - **Live delivery** starts when a replay the peer asked for has completed. Until then, and while a
@@ -67,4 +75,5 @@ Server to client:
 
 A late joiner loads the latest snapshot from Moodle, compares its epoch with `welcome.sculpt.epoch`,
 and asks for `replay {from: <snapshot seq>}` on a match, `replay {from: 0}` otherwise; on `gap` it
-asks the leader to save (`{k: 'save'}` op) and loads the newer snapshot.
+asks the leader to save (`{k: 'save'}` op) and loads the newer snapshot. The snapshot holds the clay,
+the mesh and everyone's selection; the relay never reads it.

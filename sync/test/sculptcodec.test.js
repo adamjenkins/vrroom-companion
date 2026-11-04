@@ -37,9 +37,24 @@ const GOOD = Object.freeze({
     lock: {k: 'lock', i: 9, p: [0, 0.05, 0], r: 0.045},
     unlock: {k: 'unlock', i: 10},
     save: {k: 'save', i: 11},
+    hz: {k: 'hz', i: 12},
+    msel: {k: 'msel', i: 20, md: 'v', sm: 'set', ids: [0, 4096, Number.MAX_SAFE_INTEGER]},
+    mprim: {k: 'mprim', s: 21, i: 21, p: [0, 0.1, 0], r: 0.08, x: [0, 1, 0], g: 0.5, sh: 'cylinder', n: 16},
+    mxf: {k: 'mxf', s: 22, i: 22, d: [0.01, 0, -0.02]},
+    mext: {k: 'mext', s: 23, i: 23},
+    minset: {k: 'minset', s: 24, i: 24, r: 0.01, m: 1},
+    mbevel: {k: 'mbevel', s: 25, i: 25, r: 0.005, n: 2},
+    mloop: {k: 'mloop', s: 26, i: 26, st: 0.5, e: [4096, Number.MAX_SAFE_INTEGER], n: 1},
+    mmerge: {k: 'mmerge', s: 27, i: 27, r: 0.01, sm: 'dist'},
+    mdel: {k: 'mdel', s: 28, i: 28},
+    mfill: {k: 'mfill', s: 29, i: 29},
+    mflip: {k: 'mflip', s: 30, i: 30},
+    mmirror: {k: 'mmirror', s: 31, i: 31},
+    mbake: {k: 'mbake', s: 32, i: 32},
 });
 
-test('the op kinds are the sixteen kinds of the contract', () => {
+test('the op kinds are the clay and mesh kinds of the contract', () => {
+    assert.equal(OP_KINDS.length, 30);
     assert.deepEqual([...OP_KINDS].sort(), Object.keys(GOOD).sort());
     assert.equal(isOpKind('add'), true);
     assert.equal(isOpKind('erase'), false);
@@ -51,6 +66,39 @@ test('every well-formed op passes unchanged', () => {
     for (const op of Object.values(GOOD)) {
         assert.equal(checkOp(JSON.stringify(op)), JSON.stringify(op), op.k);
     }
+});
+
+test('the other forms of the mesh ops pass unchanged', () => {
+    const forms = [
+        {k: 'msel', i: 1, sm: 'all'},
+        {k: 'msel', i: 2, md: 'e', sm: 'add', ids: [4096, 8192]},
+        {k: 'msel', i: 3, sm: 'linked', ids: []},
+        {k: 'msel', i: 4, md: 'e', sm: 'loop', e: [0, 4096]},
+        {k: 'mxf', s: 1, i: 5, p: [0, 0, 0], x: [0, 0, 1], g: -0.5},
+        {k: 'mxf', s: 1, i: 6, p: [0, 0, 0], sc: [0.05, 1.5, 20]},
+        {k: 'mmerge', s: 2, i: 7},
+    ];
+    for (const op of forms) {
+        assert.equal(checkOp(JSON.stringify(op)), JSON.stringify(op), JSON.stringify(op));
+    }
+});
+
+test('a mesh op is rebuilt in contract key order without the author', () => {
+    const input = JSON.stringify({sc: [1, 2, 3], n: 4, e: [5, 6], ids: [7], sm: 'set', md: 'f', tx: 'A', a: 'u99', i: 8,
+        k: 'msel'});
+    assert.equal(checkOp(input), '{"k":"msel","i":8,"tx":"A","md":"f","sm":"set","ids":[7],"e":[5,6],"n":4,"sc":[1,2,3]}');
+});
+
+test('the largest selection the clients send fits; the size limit holds for id lists', () => {
+    const big = Number.MAX_SAFE_INTEGER;
+    const fits = JSON.stringify({k: 'msel', i: 2147483647, md: 'v', sm: 'add', ids: new Array(55).fill(big)});
+    assert.equal(checkOp(fits), fits);
+    assert.equal(checkOp(JSON.stringify({k: 'msel', i: 1, sm: 'add', ids: new Array(60).fill(big)})), null);
+    // A frame with the same op, author included and quotes escaped, stays within the op frame limit.
+    const frame = JSON.stringify({t: 'op', d: JSON.stringify({k: 'msel', a: peerId(1), i: 2147483647, md: 'v', sm: 'add',
+        ids: new Array(53).fill(big)})});
+    assert.ok(Buffer.byteLength(frame) <= Protocol.MAX_OP_FRAME);
+    assert.equal(parse(frame).t, 'op');
 });
 
 test('the op is rebuilt in contract key order from known keys only, without the author', () => {
@@ -98,6 +146,30 @@ test('malformed ops give null', () => {
         {k: 'shape', sh: 'text', tx: 'a\nb'},
         {k: 'add', m: 0},
         {k: 'add', m: true},
+        {k: 'msel', md: 1},
+        {k: 'msel', md: 'a\nb'},
+        {k: 'msel', sm: 5},
+        {k: 'msel', sm: 'x'.repeat(41)},
+        {k: 'msel', ids: 5},
+        {k: 'msel', ids: '1,2'},
+        {k: 'msel', ids: {0: 1}},
+        {k: 'msel', ids: [-1]},
+        {k: 'msel', ids: [1.5]},
+        {k: 'msel', ids: ['1']},
+        {k: 'msel', ids: [null]},
+        {k: 'msel', ids: [[1]]},
+        {k: 'msel', ids: [2 ** 53]},
+        {k: 'mloop', e: [1]},
+        {k: 'mloop', e: [1, 2, 3]},
+        {k: 'mloop', e: [1, -2]},
+        {k: 'mloop', e: [1, 2 ** 53]},
+        {k: 'mloop', e: '1_2'},
+        {k: 'mbevel', n: 0},
+        {k: 'mbevel', n: 1.5},
+        {k: 'mbevel', n: '2'},
+        {k: 'mxf', sc: [1, 1]},
+        {k: 'mxf', sc: [1, '1', 1]},
+        {k: 'mxf', sc: 2},
     ];
     for (const value of bad) {
         const text = typeof value === 'string' || value === undefined || value === null || typeof value === 'number' ?

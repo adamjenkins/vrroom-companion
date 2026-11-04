@@ -9,6 +9,7 @@ import {createLog} from '../src/log.js';
 import {MAX_REPLAY_FRAME} from '../src/protocol.js';
 import {LIMITS} from '../src/ratelimit.js';
 import {RING_MAX_BYTES, RING_MAX_OPS, Rooms, SKIP_BUFFERED, newEpoch} from '../src/rooms.js';
+import {checkOp} from '../src/sculptcodec.js';
 import {Session} from '../src/session.js';
 import {ISSUER, SECRET, fakeSession, fakeSocket, joinAs, makeClaims, makeToken, peerId, roomId, seconds, startServer}
     from './helpers.js';
@@ -96,6 +97,19 @@ const admitLive = (rooms, n, overrides = {}) => {
  * @returns {Object[]}
  */
 const entries = (session) => session.of('ops').flatMap((frame) => frame.ops);
+
+describe('mesh ops', () => {
+    test('are sequenced, delivered and replayed like clay ops, through the shape check', () => {
+        const rooms = makeRooms();
+        const a = admitLive(rooms, 1);
+        const op = '{"k":"msel","i":2,"md":"v","sm":"set","ids":[0,9007199254740991]}';
+        rooms.appendOp(a.room, a.peer, checkOp(op));
+        assert.deepEqual(entries(a).map((entry) => [entry.n, entry.d]), [[1, op]]);
+        const b = admit(rooms, 2);
+        rooms.requestReplay(b.room, b.peer, 0);
+        assert.deepEqual(entries(b).map((entry) => [entry.n, entry.p, entry.d]), [[1, peerId(1), op]]);
+    });
+});
 
 describe('room instance', () => {
     test('welcome carries the room epoch and seq; every peer of the instance shares them', () => {
