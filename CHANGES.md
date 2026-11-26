@@ -25,3 +25,12 @@
   of the Model method: selecting, adding shapes, moving, extruding, insetting, bevelling, loop cuts,
   merging, deleting, filling, flipping, mirroring and turning a mesh into clay. An older relay drops
   these operations, so update it before people model in group work.
+- Hands that point and grab: `vrroom-sync` passes on what each hand of a headset user is doing (open,
+  pointing, gripping or pinching, and how far the trigger is pressed), so the others see it. It tells
+  browsers and Moodle's connection test that it can (feature `hands1`). Older browsers and older relays
+  keep working: they simply leave the gestures out.
+- A person whose connection dropped now stays in the room for 30 seconds (was 10) before the others are
+  told they left, so taking a headset off for a moment no longer shows as leaving and joining again.
+- Easier diagnosis: every refused connection is logged with its reason (wrong secret, site not allowed,
+  wrong origin, clock, full room and so on), a browser closed for unreadable messages is logged too, and
+  `/healthz` and Moodle's connection test now say whether voice (LiveKit) answers and accepts the key.

@@ -13,6 +13,12 @@ export const PROTOCOL_VERSION = 1;
 /** Server version string. */
 export const SERVER_VERSION = '0.1.0';
 
+/**
+ * Optional features this server supports, announced in welcome and in the admin challenge. Clients
+ * must ignore names they do not know. 'hands1': poses may carry the gesture key g (src/codec.js).
+ */
+export const FEATURES = Object.freeze(['hands1']);
+
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
 
@@ -184,6 +190,7 @@ export const welcome = ({self, max, peers, exp, posehz, sculpt}) => {
         peers: peers.map((peer) => Object.assign(peerInfo(peer), {s: peer.state || null})),
         exp,
         posehz,
+        features: [...FEATURES],
     };
     if (sculpt) {
         frame.sculpt = {epoch: sculpt.epoch, seq: sculpt.seq};

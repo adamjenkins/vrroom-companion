@@ -37,10 +37,12 @@ export class Session {
      * @param {Object} context.rooms Rooms (src/rooms.js).
      * @param {Object} context.log Logger.
      * @param {function(): number} context.now Clock in ms.
+     * @param {Object} [context.refusals] Refusal log (src/diagnostics.js).
      * @param {function(Session, number): void} [context.onDone] Called once when the socket closed.
      */
-    constructor(ws, {config, rooms, log, now, onDone = null}) {
+    constructor(ws, {config, rooms, log, now, refusals = null, onDone = null}) {
         this.ws = ws;
+        this.refusals = refusals;
         this.config = config;
         this.rooms = rooms;
         this.log = log;
@@ -105,6 +107,18 @@ export class Session {
     }
 
     /**
+     * Report a refusal or a protocol close to the log (rate-limited there).
+     *
+     * @param {string} event
+     * @param {string} reason
+     */
+    refused(event, reason) {
+        if (this.refusals) {
+            this.refusals.report(event, reason);
+        }
+    }
+
+    /**
      * Rooms calls this when the session has been admitted.
      *
      * @param {Object} room
@@ -121,10 +135,11 @@ export class Session {
      * Close the socket without further room handling (Rooms has done it, or there is nothing to do).
      *
      * @param {number} code
+     * @param {string} [reason] Close reason text (a short word, never personal data).
      */
-    kick(code) {
+    kick(code, reason = '') {
         this.phase = 'closed';
-        this.closeSocket(code);
+        this.closeSocket(code, reason);
     }
 
     /**
@@ -132,21 +147,23 @@ export class Session {
      *
      * @param {number} code Close code.
      * @param {string} reason Leave reason for the others.
+     * @param {string} [closereason] Close reason text.
      */
-    end(code, reason) {
+    end(code, reason, closereason = '') {
         if (this.joined) {
             this.rooms.remove(this.room, this.peer, reason);
         }
-        this.kick(code);
+        this.kick(code, closereason);
     }
 
     /**
      * Remove the peer (reason 'removed') and close — slow consumer, rate limit, protocol violation.
      *
      * @param {number} code
+     * @param {string} [closereason] Close reason text.
      */
-    fail(code) {
-        this.end(code, 'removed');
+    fail(code, closereason = '') {
+        this.end(code, 'removed', closereason);
     }
 
     /**
@@ -160,11 +177,16 @@ export class Session {
      * Close the socket if it is still open.
      *
      * @param {number} code
+     * @param {string} [reason]
      */
-    closeSocket(code) {
+    closeSocket(code, reason = '') {
         try {
             if (this.ws.readyState === OPEN || this.ws.readyState === 0) {
-                this.ws.close(code);
+                if (reason) {
+                    this.ws.close(code, reason);
+                } else {
+                    this.ws.close(code);
+                }
             }
         } catch (e) {
             this.ws.terminate();
@@ -197,8 +219,11 @@ export class Session {
     onMalformed() {
         this.malformed += 1;
         if (this.malformed >= MAX_MALFORMED) {
+            // Usually a browser whose codec differs from this server's: say so in the log, so that an
+            // administrator sees why a room keeps dropping people.
+            this.refused('session_protocol', 'malformed');
             this.send(Protocol.error('protocol'));
-            this.fail(CLOSE.PROTOCOL);
+            this.fail(CLOSE.PROTOCOL, 'protocol');
         }
     }
 
@@ -229,8 +254,9 @@ export class Session {
         }
         if (this.phase === 'pending') {
             if (frame === null || frame === Protocol.UNKNOWN || frame.t !== 'hello') {
+                this.refused('join_refused', 'protocol');
                 this.send(Protocol.error('protocol'));
-                this.kick(CLOSE.PROTOCOL);
+                this.kick(CLOSE.PROTOCOL, 'protocol');
                 return;
             }
             this.onHello(frame.token, now);
@@ -303,6 +329,7 @@ export class Session {
             maxLifetime: MAX_LIFETIME.join,
         });
         if (!result.ok) {
+            this.refused('join_refused', result.why);
             this.kick(result.code);
             return;
         }
@@ -313,6 +340,7 @@ export class Session {
         this.exp = claims.exp;
         const admitted = this.rooms.admit(this, claims, now);
         if (!admitted.ok) {
+            this.refused('join_refused', admitted.code === CLOSE.FULL ? 'full' : 'busy');
             this.send(Protocol.error(admitted.code === CLOSE.FULL ? 'full' : 'busy'));
             this.kick(admitted.code);
         }

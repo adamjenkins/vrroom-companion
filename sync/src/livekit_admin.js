@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2024 LiveKit, Inc.
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
-// vrroom-sync: optional removal of a participant from the LiveKit room when they leave the sync room.
+// vrroom-sync: optional removal of a participant from the LiveKit room when they leave the sync room, and a
+// reachability probe of the LiveKit API for the status (ListRooms, the cheapest authenticated call).
 //
-// The Twirp request (POST /twirp/livekit.RoomService/RemoveParticipant, JSON body {room, identity})
-// and the admin grant {roomAdmin: true, room} mirror livekit-server-sdk 2.19.1
+// The Twirp requests (POST /twirp/livekit.RoomService/RemoveParticipant, JSON body {room, identity}; POST
+// /twirp/livekit.RoomService/ListRooms, body {}) and the grants {roomAdmin: true, room} and {roomList: true}
+// mirror livekit-server-sdk 2.19.1
 // (src/RoomServiceClient.ts, src/TwirpRPC.ts, src/ServiceBase.ts; Apache-2.0). No LiveKit code is
 // copied: the request is built with fetch and our own HS256 signer.
 
@@ -12,6 +14,9 @@ import {sign} from './jwt.js';
 
 /** Twirp path of RoomService.RemoveParticipant. */
 export const REMOVE_PATH = '/twirp/livekit.RoomService/RemoveParticipant';
+
+/** Twirp path of RoomService.ListRooms (the probe). */
+export const LIST_PATH = '/twirp/livekit.RoomService/ListRooms';
 
 /** Lifetime of the admin token, in seconds. */
 export const ADMIN_TOKEN_TTL = 60;
@@ -25,7 +30,8 @@ export const TIMEOUT_MS = 3000;
  * @param {{url?: string, key?: string, secret?: string}} settings LiveKit API URL (http(s), no
  *     trailing slash), API key and API secret. Disabled unless all three are set.
  * @param {{fetch?: Function, now?: function(): number, log?: Object}} options now in ms.
- * @returns {{enabled: boolean, removeParticipant: function(string, string): Promise<void>}}
+ * @returns {{enabled: boolean, removeParticipant: function(string, string): Promise<void>,
+ *     probe: function(): Promise<string>}}
  */
 export const createLiveKitAdmin = (settings = {}, options = {}) => {
     const url = typeof settings.url === 'string' ? settings.url.replace(/\/+$/, '') : '';
@@ -78,5 +84,42 @@ export const createLiveKitAdmin = (settings = {}, options = {}) => {
         }
     };
 
-    return Object.freeze({enabled, removeParticipant});
+    /**
+     * Ask LiveKit for its room list, only to see whether it answers and accepts the key. Never rejects.
+     *
+     * @returns {Promise<string>} 'off' when disabled, 'ok', 'unauthorised' (401/403) or 'unreachable'
+     *     (no answer, a timeout or any other status).
+     */
+    const probe = async () => {
+        if (!enabled) {
+            return 'off';
+        }
+        const nbf = Math.floor(now() / 1000);
+        const token = sign({iss: key, nbf, exp: nbf + ADMIN_TOKEN_TTL, video: {roomList: true}}, secret);
+        try {
+            const response = await doFetch(url + LIST_PATH, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json;charset=UTF-8',
+                    'Authorization': 'Bearer ' + token,
+                },
+                body: '{}',
+                redirect: 'error',
+                signal: AbortSignal.timeout(TIMEOUT_MS),
+            });
+            try {
+                await response.arrayBuffer();
+            } catch (e) {
+                // The body is not needed.
+            }
+            if (response.ok) {
+                return 'ok';
+            }
+            return response.status === 401 || response.status === 403 ? 'unauthorised' : 'unreachable';
+        } catch (e) {
+            return 'unreachable';
+        }
+    };
+
+    return Object.freeze({enabled, removeParticipant, probe});
 };

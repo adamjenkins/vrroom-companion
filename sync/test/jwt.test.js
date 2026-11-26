@@ -56,10 +56,10 @@ test('alg none, HS512 and crit are refused', () => {
     const claims = makeClaims({}, NOW);
     const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
     const none = part({typ: 'JWT', alg: 'none'}) + '.' + part(claims) + '.x';
-    assert.deepEqual(verify(none, SECRET, JOIN), {ok: false, code: 4401});
-    assert.deepEqual(verify(raw({typ: 'JWT', alg: 'HS512'}, claims), SECRET, JOIN), {ok: false, code: 4401});
-    assert.deepEqual(verify(raw({typ: 'JWT', alg: 'HS256', crit: ['x']}, claims), SECRET, JOIN), {ok: false, code: 4401});
-    assert.deepEqual(verify(raw({typ: 'JOSE', alg: 'HS256'}, claims), SECRET, JOIN), {ok: false, code: 4401});
+    assert.deepEqual(verify(none, SECRET, JOIN), {ok: false, code: 4401, why: 'shape'});
+    assert.deepEqual(verify(raw({typ: 'JWT', alg: 'HS512'}, claims), SECRET, JOIN), {ok: false, code: 4401, why: 'shape'});
+    assert.deepEqual(verify(raw({typ: 'JWT', alg: 'HS256', crit: ['x']}, claims), SECRET, JOIN), {ok: false, code: 4401, why: 'shape'});
+    assert.deepEqual(verify(raw({typ: 'JOSE', alg: 'HS256'}, claims), SECRET, JOIN), {ok: false, code: 4401, why: 'shape'});
     assert.equal(verify(raw({alg: 'HS256'}, claims), SECRET, JOIN).ok, true);
 });
 
@@ -77,7 +77,7 @@ test('a tampered payload or signature, a wrong secret and junk are refused', () 
 });
 
 test('an issuer that is not allowed gets 4403', () => {
-    assert.deepEqual(verify(makeToken({iss: 'https://other.example.org'}, {now: NOW}), SECRET, JOIN), {ok: false, code: 4403});
+    assert.deepEqual(verify(makeToken({iss: 'https://other.example.org'}, {now: NOW}), SECRET, JOIN), {ok: false, code: 4403, why: 'issuer'});
 });
 
 test('wrong audience, purpose or version is refused', () => {

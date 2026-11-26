@@ -4,7 +4,7 @@
 
 import {createHmac} from 'node:crypto';
 import {verify} from './jwt.js';
-import {PROTOCOL_VERSION, SERVER_VERSION} from './protocol.js';
+import {FEATURES, PROTOCOL_VERSION, SERVER_VERSION} from './protocol.js';
 import {CHALLENGE_LIMIT, createBucket} from './ratelimit.js';
 
 /** First line of the MAC input; versioned so that the format can change safely. */
@@ -30,12 +30,14 @@ export const challengeMac = (secret, nonce, iss, ts) =>
  * Create the challenge handler.
  *
  * @param {{secret: string, issuers: string[]}} config
- * @param {{now?: function(): number, livekitadmin?: boolean}} options now in ms.
+ * @param {{now?: function(): number, livekitadmin?: boolean, status?: function(): Object}} options now in
+ *     ms; status gives the service status for the answer ({livekit, uptime, rooms, peers}).
  * @returns {function(Object): {status: number, body: Object}} Takes the HTTP request.
  */
 export const createChallengeHandler = (config, options = {}) => {
     const now = options.now || Date.now;
     const livekitadmin = !!options.livekitadmin;
+    const status = typeof options.status === 'function' ? options.status : () => ({livekit: 'off', uptime: 0});
     const bucket = createBucket(CHALLENGE_LIMIT.rate, CHALLENGE_LIMIT.burst, now());
     return (req) => {
         const time = now();
@@ -64,6 +66,8 @@ export const createChallengeHandler = (config, options = {}) => {
                 nonce,
                 ts: seconds,
                 livekitadmin,
+                features: [...FEATURES],
+                status: status(),
                 mac: challengeMac(config.secret, nonce, iss, seconds),
             },
         };

@@ -7,10 +7,11 @@ import {pathToFileURL} from 'node:url';
 import {WebSocketServer} from 'ws';
 import {createChallengeHandler} from './challenge.js';
 import {ConfigError, loadConfig} from './config.js';
+import {createRefusalLog, serviceStatus} from './diagnostics.js';
 import {createExtensionHost, ROUTE_PREFIX} from './extensions.js';
 import {createLiveKitAdmin} from './livekit_admin.js';
 import {createLog} from './log.js';
-import {MAX_FRAME, PROTOCOL_VERSION, SERVER_VERSION, SUBPROTOCOL} from './protocol.js';
+import {FEATURES, MAX_FRAME, PROTOCOL_VERSION, SERVER_VERSION, SUBPROTOCOL} from './protocol.js';
 import {Rooms} from './rooms.js';
 import {Session} from './session.js';
 
@@ -18,7 +19,7 @@ import {Session} from './session.js';
 export const SYNC_PATH = '/sync';
 
 /** Default timer periods in ms. */
-export const TIMERS = Object.freeze({sweepMs: 1000, pingMs: 15000, summaryMs: 60000});
+export const TIMERS = Object.freeze({sweepMs: 1000, pingMs: 15000, summaryMs: 60000, probeMs: 60000});
 
 /** Time allowed for a graceful shutdown before remaining sockets are cut, in ms. */
 export const SHUTDOWN_MS = 4000;
@@ -89,7 +90,8 @@ const pathOf = (req) => String(req.url || '/').split('?')[0];
  * @param {Object} [options.extensions] Extension host (already loaded).
  * @param {Function} [options.fetch] fetch for the LiveKit admin client.
  * @param {Object} [options.timers] Overrides of TIMERS.
- * @returns {{listen: Function, close: Function, address: Function, rooms: Rooms, sessions: Set}}
+ * @returns {{listen: Function, close: Function, address: Function, rooms: Rooms, sessions: Set,
+ *     probeLiveKit: function(): Promise<string>}}
  */
 export const createServer = (config, options = {}) => {
     const log = options.log || createLog(config.logLevel);
@@ -106,7 +108,32 @@ export const createServer = (config, options = {}) => {
         livekit,
         log,
     });
-    const challenge = createChallengeHandler(config, {now, livekitadmin: livekit.enabled});
+    const refusals = createRefusalLog(log, now);
+    const startedAt = now();
+    // LiveKit as last seen by the probe (src/diagnostics.js LIVEKIT_STATES).
+    let livekitstate = livekit.enabled ? 'unknown' : (config.livekit.partial ? 'incomplete' : 'off');
+    const status = () => serviceStatus({livekit: livekitstate, startedAt, now: now()});
+    const probeLiveKit = () => {
+        if (!livekit.enabled) {
+            return Promise.resolve(livekitstate);
+        }
+        return livekit.probe().then((state) => {
+            if (state !== livekitstate) {
+                const level = state === 'ok' ? 'info' : 'warn';
+                log[level]('livekit_status', {status: state});
+            }
+            livekitstate = state;
+            return state;
+        });
+    };
+    const challenge = createChallengeHandler(config, {
+        now,
+        livekitadmin: livekit.enabled,
+        status: () => {
+            const counts = rooms.counts();
+            return Object.assign(status(), {rooms: counts.rooms, peers: counts.peers});
+        },
+    });
     const sessions = new Set();
     const closes = new Map();
     const intervals = [];
@@ -133,7 +160,18 @@ export const createServer = (config, options = {}) => {
     const onRequest = (req, res) => {
         const pathname = pathOf(req);
         if (req.method === 'GET' && pathname === '/healthz') {
-            sendJson(res, 200, {status: 'ok', service: 'vrroom-sync', protocol: PROTOCOL_VERSION});
+            // Always 200 while the process runs (the container health check needs only that); status
+            // says 'degraded' when voice is set up but LiveKit does not answer or refuses the key.
+            const current = status();
+            sendJson(res, 200, {
+                status: current.status,
+                service: 'vrroom-sync',
+                protocol: PROTOCOL_VERSION,
+                version: SERVER_VERSION,
+                features: [...FEATURES],
+                livekit: current.livekit,
+                uptime: current.uptime,
+            });
             return;
         }
         if (req.method === 'GET' && pathname === '/v1/challenge') {
@@ -153,6 +191,7 @@ export const createServer = (config, options = {}) => {
             rooms,
             log,
             now,
+            refusals,
             onDone: (done, code) => {
                 sessions.delete(done);
                 const key = String(Number.isInteger(code) ? code : 1006);
@@ -176,15 +215,18 @@ export const createServer = (config, options = {}) => {
             return;
         }
         if (!offeredProtocols(req.headers['sec-websocket-protocol']).includes(SUBPROTOCOL)) {
+            refusals.report('join_refused', 'subprotocol');
             refuseUpgrade(socket, 400, 'subprotocol');
             return;
         }
         const origin = req.headers.origin;
         if (origin !== undefined && !config.origins.includes(origin)) {
+            refusals.report('join_refused', 'origin');
             refuseUpgrade(socket, 403, 'origin');
             return;
         }
         if (wss.clients.size >= config.maxConnections || pendingCount() >= config.maxPending) {
+            refusals.report('join_refused', 'busy');
             refuseUpgrade(socket, 503, 'busy');
             return;
         }
@@ -220,6 +262,12 @@ export const createServer = (config, options = {}) => {
                 session.heartbeat();
             }
         });
+        if (livekit.enabled) {
+            probeLiveKit();
+            every(timers.probeMs, () => {
+                probeLiveKit();
+            });
+        }
         every(timers.summaryMs, () => {
             const counts = rooms.counts();
             const fields = {rooms: counts.rooms, peers: counts.peers, away: counts.away, sessions: sessions.size};
@@ -287,7 +335,7 @@ export const createServer = (config, options = {}) => {
 
     const address = () => server.address();
 
-    return {listen, close, address, rooms, sessions};
+    return {listen, close, address, rooms, sessions, probeLiveKit};
 };
 
 /**

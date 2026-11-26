@@ -19,7 +19,11 @@ describe('HTTP', () => {
     test('GET /healthz answers ok, not cached, no CORS', async () => {
         const response = await fetch(server.http + '/healthz');
         assert.equal(response.status, 200);
-        assert.deepEqual(await response.json(), {status: 'ok', service: 'vrroom-sync', protocol: 1});
+        const body = await response.json();
+        assert.ok(Number.isInteger(body.uptime) && body.uptime >= 0);
+        delete body.uptime;
+        assert.deepEqual(body, {status: 'ok', service: 'vrroom-sync', protocol: 1, version: '0.1.0', features: ['hands1'],
+            livekit: 'off'});
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assert.match(response.headers.get('content-type'), /^application\/json/);
         assert.equal(response.headers.get('access-control-allow-origin'), null);
@@ -218,7 +222,11 @@ describe('two clients in a room', () => {
             a.client.send('{not json');
         }
         assert.deepEqual(await a.client.next('error'), {t: 'error', code: 'protocol'});
-        assert.equal((await a.client.closed).code, 4000);
+        assert.deepEqual(await a.client.closed, {code: 4000, reason: 'protocol'});
+        assert.ok(server.lines.some((line) => {
+            const entry = JSON.parse(line);
+            return entry.event === 'session_protocol' && entry.level === 'warn' && entry.reason === 'malformed';
+        }));
     });
 
     test('unknown frame types are dropped silently', async () => {

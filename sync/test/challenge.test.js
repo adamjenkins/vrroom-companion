@@ -53,7 +53,14 @@ describe('challenge over HTTP', () => {
         assert.ok(body.ts >= start && body.ts <= seconds());
         assert.match(body.mac, /^[0-9a-f]{64}$/);
         assert.equal(body.mac, moodleMac(nonce, ISSUER, body.ts));
-        assert.deepEqual(Object.keys(body).sort(), ['livekitadmin', 'mac', 'nonce', 'protocol', 'service', 'ts', 'version']);
+        assert.deepEqual(body.features, ['hands1']);
+        assert.equal(body.status.status, 'ok');
+        assert.equal(body.status.livekit, 'off');
+        assert.equal(body.status.rooms, 0);
+        assert.equal(body.status.peers, 0);
+        assert.ok(Number.isInteger(body.status.uptime) && body.status.uptime >= 0);
+        assert.deepEqual(Object.keys(body).sort(),
+            ['features', 'livekitadmin', 'mac', 'nonce', 'protocol', 'service', 'status', 'ts', 'version']);
     });
 
     test('the MAC uses the issuer without its trailing slash', async () => {

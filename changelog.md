@@ -34,6 +34,21 @@ All notable changes to this stack are documented here. The format follows
   `md`, `sm` (strings), `ids`, `e` (safe non-negative integers; `e` exactly two), `n` (integer) and
   `sc` (three numbers). A relay without this drops those ops as malformed frames, 20 in a row closing
   the session with 4000, so update it before people model in group work.
+- Pose key `g` (`hands1`, `sync/src/codec.js`, the same text as `moodle-mod_vrroom`'s
+  `live/codec.js`): `[lg, la, rg, ra]`, gesture codes 0 open, 1 point, 2 grip, 3 pinch (other values
+  read as 0), trigger amounts 0..1 with 2 decimals; kept only for `vr`/`mr`/`ar` poses with a hand,
+  and a malformed `g` is left out without making the pose invalid. `features: ["hands1"]` in welcome
+  and in the `/v1/challenge` answer.
+- Diagnostics: `join_refused` warnings with a `reason` and a `suppressed` count (at most one line per
+  reason a minute), `session_protocol` when 20 malformed frames close a session, `livekit_status` when
+  the LiveKit probe (`ListRooms`, once a minute) changes. `/healthz` adds `status` (`ok` or `degraded`),
+  `version`, `features`, `livekit` and `uptime`; the challenge answer adds `features` and `status`
+  (with the number of rooms and people).
+
+### Changed
+
+- `VRROOM_SYNC_GRACE_SECONDS` defaults to 30 (was 10).
+- A close with 4000 now carries the reason text `protocol`.
 
 ### Fixed
 

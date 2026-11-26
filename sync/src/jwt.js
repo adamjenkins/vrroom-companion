@@ -109,45 +109,46 @@ const isName = (name) => {
  * @param {string} secret
  * @param {{purpose: string, issuers: string[], now: number, maxLifetime?: number}} options
  *     purpose 'join' or 'test'; now in unix seconds.
- * @returns {{ok: true, claims: Object}|{ok: false, code: number}}
+ * @returns {{ok: true, claims: Object}|{ok: false, code: number, why: string}} why names the failed
+ *     check for the log (one of REFUSAL_REASONS), never anything from the token.
  */
 export const verify = (token, secret, {purpose, issuers, now, maxLifetime}) => {
-    const fail = (code) => ({ok: false, code});
+    const fail = (code, why) => ({ok: false, code, why});
     try {
         // 1. Shape.
         if (typeof token !== 'string' || token.length > MAX_TOKEN_LENGTH) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'shape');
         }
         const parts = token.split('.');
         if (parts.length !== 3 || !parts.every((part) => PART.test(part))) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'shape');
         }
         // 2. Header.
         const header = decodePart(parts[0]);
         if (!header || header.alg !== 'HS256' || (header.typ !== undefined && header.typ !== 'JWT') ||
                 Object.hasOwn(header, 'crit')) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'shape');
         }
         // 3. Signature.
         const expected = mac(parts[0] + '.' + parts[1], secret);
         const given = Buffer.from(parts[2], 'base64url');
         if (given.length !== expected.length || !timingSafeEqual(given, expected) ||
                 given.toString('base64url') !== parts[2]) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'signature');
         }
         // 4. Issuer.
         const claims = decodePart(parts[1]);
         if (!claims || typeof claims.iss !== 'string') {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'claims');
         }
         const iss = stripSlashes(claims.iss);
         if (!issuers.includes(iss)) {
-            return fail(FORBIDDEN);
+            return fail(FORBIDDEN, 'issuer');
         }
         // 5. Audience, purpose, version.
         const audok = claims.aud === AUDIENCE || (Array.isArray(claims.aud) && claims.aud.includes(AUDIENCE));
         if (!audok || typeof purpose !== 'string' || claims.vrroom !== purpose || claims.v !== TOKEN_VERSION) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'purpose');
         }
         // 6. Purpose-specific claims.
         const result = {iss, iat: claims.iat, nbf: claims.nbf, exp: claims.exp};
@@ -156,27 +157,27 @@ export const verify = (token, secret, {purpose, issuers, now, maxLifetime}) => {
                     typeof claims.room !== 'string' || !ROOM_ID.test(claims.room) ||
                     !isName(claims.name) || (claims.kind !== 'attempt' && claims.kind !== 'preview') ||
                     !Number.isInteger(claims.max) || claims.max < 2 || claims.max > 100) {
-                return fail(UNAUTHORISED);
+                return fail(UNAUTHORISED, 'claims');
             }
             Object.assign(result, {sub: claims.sub, room: claims.room, name: claims.name, kind: claims.kind,
                 max: claims.max});
         } else if (purpose === 'test') {
             if (typeof claims.nonce !== 'string' || !NONCE.test(claims.nonce)) {
-                return fail(UNAUTHORISED);
+                return fail(UNAUTHORISED, 'claims');
             }
             result.nonce = claims.nonce;
         } else {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, 'purpose');
         }
         // 7. Times.
         const lifetime = Number.isInteger(maxLifetime) ? maxLifetime : MAX_LIFETIME[purpose];
         if (!isSeconds(claims.iat) || !isSeconds(claims.nbf) || !isSeconds(claims.exp) ||
                 !Number.isFinite(now) || claims.nbf > now + LEEWAY || claims.iat > now + LEEWAY ||
                 claims.exp <= now || claims.exp - claims.iat > lifetime) {
-            return fail(UNAUTHORISED);
+            return fail(UNAUTHORISED, isSeconds(claims.exp) && Number.isFinite(now) && claims.exp <= now ? 'expired' : 'times');
         }
         return {ok: true, claims: Object.freeze(result)};
     } catch (e) {
-        return fail(UNAUTHORISED);
+        return fail(UNAUTHORISED, 'shape');
     }
 };

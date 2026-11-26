@@ -164,7 +164,7 @@ Run everything as the ordinary user that will own the services (not root).
    ```sh
    systemctl --user status vrroom-sync vrroom-livekit
    journalctl --user -u vrroom-sync -u vrroom-livekit --since -10min
-   curl -s http://127.0.0.1:8090/healthz      # {"status":"ok","service":"vrroom-sync","protocol":1}
+   curl -s http://127.0.0.1:8090/healthz      # {"status":"ok","service":"vrroom-sync","protocol":1,...}
    ```
 
 Then set up the [reverse proxy](#reverse-proxy) and [Moodle](#configure-moodle).
@@ -269,7 +269,7 @@ and choose the room size.
 | `VRROOM_SYNC_MAX_CONNECTIONS` | 2000 | WebSocket connections at the same time. |
 | `VRROOM_SYNC_MAX_PENDING` | 200 | Connections that have not sent their token yet. |
 | `VRROOM_SYNC_POSE_HZ` | 15 | Position updates sent to each browser per second (1–30). |
-| `VRROOM_SYNC_GRACE_SECONDS` | 10 | Seconds before the others are told that a dropped connection has left (0–60). |
+| `VRROOM_SYNC_GRACE_SECONDS` | 30 | Seconds before the others are told that a dropped connection has left (0–60). 30 lets a headset that was taken off for a moment, or a phone on weak Wi-Fi, come back without a leave and join. |
 | `VRROOM_SYNC_LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. |
 | `VRROOM_SYNC_EXTENSIONS` | empty | Extension modules (see `sync/extensions/README.md`). |
 | `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room. Empty: off. |
@@ -325,8 +325,22 @@ To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image
 ## Troubleshooting
 
 - **Health:** `curl -s http://127.0.0.1:8090/healthz` on the host, and
-  `https://companion.example.org/healthz` from outside, answer
-  `{"status":"ok","service":"vrroom-sync","protocol":1}`.
+  `https://companion.example.org/healthz` from outside, answer for example
+  `{"status":"ok","service":"vrroom-sync","protocol":1,"version":"0.1.0","features":["hands1"],"livekit":"ok","uptime":3600}`.
+  `livekit` is `off` (voice not set up), `incomplete` (only some of `LIVEKIT_API_URL`, `LIVEKIT_API_KEY`,
+  `LIVEKIT_API_SECRET` set), `unknown` (not checked yet), `ok`, `unauthorised` (LiveKit refuses the key or
+  secret) or `unreachable` (no answer). vrroom-sync asks LiveKit once a minute. `status` is `degraded` when
+  voice is set up but LiveKit is `incomplete`, `unauthorised` or `unreachable`: rooms work, voice does not.
+  The answer is always HTTP 200 while the service runs. Moodle's connection test receives the same status,
+  plus the number of rooms and people, in the authenticated challenge answer.
+- **Refused connections:** each refusal writes a `join_refused` warning with a `reason` (at most once a
+  minute per reason; `suppressed` counts the ones left out): `signature` (the Moodle secret differs from
+  `VRROOM_SYNC_SECRET`), `issuer` (Moodle's address is not in `VRROOM_SYNC_ISSUERS`), `expired` or `times`
+  (the clocks differ, or the token is old), `origin` (the page's site is not in `VRROOM_SYNC_ORIGINS`),
+  `subprotocol` (an incompatible browser script or a proxy that strips the header), `purpose`, `claims`,
+  `shape` or `protocol` (not a VR room browser), `full` or `busy` (capacity). `session_protocol` with reason
+  `malformed` means a browser kept sending messages this service could not read and was closed with 4000:
+  usually the VR room plugin and the stack are from different versions.
 - **Logs:** `journalctl --user -u vrroom-sync -u vrroom-livekit` (Quadlet), or `podman compose logs` /
   `docker compose logs`. `vrroom-sync` writes one JSON line per event; a `config_error` line names the
   variable that is wrong, then the service exits. LiveKit logs at level `warn`: look there for

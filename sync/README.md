@@ -77,3 +77,31 @@ A late joiner loads the latest snapshot from Moodle, compares its epoch with `we
 and asks for `replay {from: <snapshot seq>}` on a match, `replay {from: 0}` otherwise; on `gap` it
 asks the leader to save (`{k: 'save'}` op) and loads the newer snapshot. The snapshot holds the clay,
 the mesh and everyone's selection; the relay never reads it.
+
+## Hands (feature `hands1`)
+
+Poses may carry an optional gesture key `g: [lg, la, rg, ra]` (`src/codec.js`, the same text as
+`moodle-mod_vrroom`'s `runtime/builtin/amd/src/live/codec.js`; `test/protocol.test.js` fails when the two
+differ while both repos are checked out side by side). Per hand: a gesture code (0 open, 1 point, 2 grip,
+3 pinch; any other value reads as 0) and a trigger amount 0..1 with 2 decimals. It is kept only for a
+`vr`, `mr` or `ar` pose with at least one hand; an absent hand's pair is `0, 0`. A `g` that is not a list
+of four is left out, and the pose still counts: a bad `g` never counts as a malformed frame.
+
+Hands `l` and `r` are in a grip-space frame (-Z along the index finger, +Y out of the back of the hand).
+Their length never changes: a relay that does not know `g` drops it and keeps relaying the pose, and a
+browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` answer list
+`features: ["hands1"]` so that browsers and Moodle can tell whether gestures are relayed.
+
+## Diagnostics
+
+- `join_refused` (warn, `reason`, `suppressed`): a refused connection or hello, at most one line per
+  reason a minute. Reasons: `shape`, `signature`, `issuer`, `purpose`, `claims`, `expired`, `times`
+  (token checks, `src/jwt.js`), `origin`, `subprotocol`, `busy` (upgrade), `protocol` (a frame other
+  than hello first), `full`, `busy` (room or service capacity).
+- `session_protocol` (warn, reason `malformed`): 20 malformed frames in a row closed a session (4000,
+  reason text `protocol`).
+- `livekit_status` (info when `ok`, warn otherwise): the LiveKit probe (`ListRooms`, once a minute,
+  only when the LiveKit API URL, key and secret are set) changed state.
+- `/healthz`: `{status, service, protocol, version, features, livekit, uptime}`, HTTP 200 while running;
+  `status` is `degraded` when LiveKit is `incomplete`, `unauthorised` or `unreachable`. The challenge
+  answer carries the same `status` block plus `rooms` and `peers`.

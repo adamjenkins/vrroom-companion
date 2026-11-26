@@ -1,5 +1,5 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-10-27, after d779b46).
-// Keep both copies identical: vrroom-sync relays only what the Phase 3 decoder accepts.
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-26, hands1).
+// Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
 //
@@ -22,7 +22,12 @@
  * pose  {t: 'p', q, ts, sc, m, h, l, r}: q sequence 0..2^31-1, ts sender clock in ms, sc scene id,
  *       m '3d'|'vr'|'mr'|'ar', h head and l/r hands (or null) as [x, y, z, qx, qy, qz, qw] in
  *       room coordinates; positions |v| <= 1000 with 3 decimals, quaternion components in
- *       [-1.01, 1.01] with 4 decimals, normalised on decode. At most 1024 bytes.
+ *       [-1.01, 1.01] with 4 decimals, normalised on decode. Hands are in a grip-space frame: -Z
+ *       along the index finger, +Y out of the back of the hand. Optional g [lg, la, rg, ra]
+ *       ("hands1"): per hand a gesture code (GESTURES; any other value reads as 0, open) and a
+ *       trigger amount 0..1 with 2 decimals; kept only when m is 'vr', 'mr' or 'ar' and at least
+ *       one hand is there, an absent hand's pair is 0, 0, and a g that is not an array of four is
+ *       left out (the pose itself still counts). At most 1024 bytes.
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]}.
  *       cam is there only while the sender's camera is on (older browsers leave it out, which
  *       reads as off). At most 512 bytes.
@@ -45,6 +50,15 @@ const MAX_SEQ = 2147483647;
 
 /** Largest absolute quaternion component accepted before normalisation. */
 const MAX_QUAT = 1.01;
+
+/** Hand gesture codes in a pose's g ("hands1"). */
+export const GESTURES = Object.freeze({open: 0, point: 1, grip: 2, pinch: 3});
+
+/** Largest gesture code. */
+const MAX_GESTURE = 3;
+
+/** Pose modes in which hands and gestures are sent. */
+const IMMERSIVE_MODES = Object.freeze(['vr', 'mr', 'ar']);
 
 /** Pose modes. */
 const POSE_MODES = Object.freeze(['3d', 'vr', 'mr', 'ar']);
@@ -181,6 +195,24 @@ const checkHand = (value) => {
 };
 
 /**
+ * Check the optional gestures of a pose.
+ *
+ * @param {*} value The g of the message.
+ * @param {string} mode The pose mode (already checked).
+ * @param {number[]|null} left Checked left hand.
+ * @param {number[]|null} right Checked right hand.
+ * @returns {number[]|null} [lg, la, rg, ra], or null when the pose carries no gestures.
+ */
+const checkGestures = (value, mode, left, right) => {
+    if (!Array.isArray(value) || value.length !== 4 || IMMERSIVE_MODES.indexOf(mode) === -1 || (!left && !right)) {
+        return null;
+    }
+    const code = (v, hand) => (hand && Number.isInteger(v) && v >= 0 && v <= MAX_GESTURE ? v : 0);
+    const amount = (v, hand) => (hand && isNumber(v) ? round(Math.min(1, Math.max(0, v)), 100) : 0);
+    return [code(value[0], left), amount(value[1], left), code(value[2], right), amount(value[3], right)];
+};
+
+/**
  * Round a checked pose for the wire.
  *
  * @param {number[]|null} pose
@@ -218,7 +250,12 @@ const buildPose = (message) => {
     if (!head || !left.ok || !right.ok) {
         return null;
     }
-    return {t: 'p', q: message.q, ts: message.ts, sc: message.sc, m: message.m, h: head, l: left.pose, r: right.pose};
+    const built = {t: 'p', q: message.q, ts: message.ts, sc: message.sc, m: message.m, h: head, l: left.pose, r: right.pose};
+    const gestures = checkGestures(message.g, message.m, left.pose, right.pose);
+    if (gestures) {
+        built.g = gestures;
+    }
+    return built;
 };
 
 /**

@@ -255,7 +255,7 @@ export const loadConfig = (env = process.env) => {
         maxConnections: integer(env, 'VRROOM_SYNC_MAX_CONNECTIONS', 2000, 1, 1000000),
         maxPending: integer(env, 'VRROOM_SYNC_MAX_PENDING', 200, 1, 1000000),
         poseHz: integer(env, 'VRROOM_SYNC_POSE_HZ', 15, 1, 30),
-        graceSeconds: integer(env, 'VRROOM_SYNC_GRACE_SECONDS', 10, 0, 60),
+        graceSeconds: integer(env, 'VRROOM_SYNC_GRACE_SECONDS', 30, 0, 60),
         logLevel,
         extensions: parseExtensions(value(env, 'VRROOM_SYNC_EXTENSIONS')),
         livekit: {
