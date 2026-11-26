@@ -34,3 +34,7 @@
 - Easier diagnosis: every refused connection is logged with its reason (wrong secret, site not allowed,
   wrong origin, clock, full room and so on), a browser closed for unreadable messages is logged too, and
   `/healthz` and Moodle's connection test now say whether voice (LiveKit) answers and accepts the key.
+- Live-room pre-flight: Moodle's connection test learns whether the companion accepts this site's
+  address and how big a room can be, and Moodle pages can check from the student's own browser that the
+  companion can be reached, so the activity can say plainly whether live rooms will work and why not.
+- A local end-to-end run (`sync/tools/e2e-local.mjs`) of the real service with two simulated people.

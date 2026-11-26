@@ -24,7 +24,7 @@ export const TIMERS = Object.freeze({sweepMs: 1000, pingMs: 15000, summaryMs: 60
 /** Time allowed for a graceful shutdown before remaining sockets are cut, in ms. */
 export const SHUTDOWN_MS = 4000;
 
-/** Common response headers: JSON, never cached, no CORS. */
+/** Common response headers: JSON, never cached, no CORS (except /healthz, see healthCors). */
 const HEADERS = Object.freeze({
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store',
@@ -38,10 +38,27 @@ const HEADERS = Object.freeze({
  * @param {number} status
  * @param {Object} body
  */
-const sendJson = (res, status, body) => {
+const sendJson = (res, status, body, extra = {}) => {
     const text = JSON.stringify(body);
-    res.writeHead(status, Object.assign({'Content-Length': Buffer.byteLength(text)}, HEADERS));
+    res.writeHead(status, Object.assign({'Content-Length': Buffer.byteLength(text)}, HEADERS, extra));
     res.end(text);
+};
+
+/**
+ * CORS headers for /healthz: the origin is echoed only when it may also open the socket, so a
+ * Moodle page can check from the student's browser that the companion is reachable. GET only,
+ * no credentials.
+ *
+ * @param {Object} req
+ * @param {string[]} origins
+ * @returns {Object}
+ */
+export const healthCors = (req, origins) => {
+    const origin = req.headers.origin;
+    if (typeof origin !== 'string' || !origins.includes(origin)) {
+        return {};
+    }
+    return {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET', 'Vary': 'Origin'};
 };
 
 /**
@@ -171,7 +188,13 @@ export const createServer = (config, options = {}) => {
                 features: [...FEATURES],
                 livekit: current.livekit,
                 uptime: current.uptime,
-            });
+            }, healthCors(req, config.origins));
+            return;
+        }
+        if (req.method === 'OPTIONS' && pathname === '/healthz') {
+            const cors = healthCors(req, config.origins);
+            res.writeHead(204, Object.assign({'Cache-Control': 'no-store', 'Access-Control-Max-Age': '600'}, cors));
+            res.end();
             return;
         }
         if (req.method === 'GET' && pathname === '/v1/challenge') {

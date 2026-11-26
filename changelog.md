@@ -44,6 +44,10 @@ All notable changes to this stack are documented here. The format follows
   the LiveKit probe (`ListRooms`, once a minute) changes. `/healthz` adds `status` (`ok` or `degraded`),
   `version`, `features`, `livekit` and `uptime`; the challenge answer adds `features` and `status`
   (with the number of rooms and people).
+- Pre-flight keys in the `/v1/challenge` answer: `origin` (`allowed` or `refused`: the issuer's origin
+  against `VRROOM_SYNC_ORIGINS`) and `limits` (`{peers, rooms}`). `/healthz` answers CORS (GET and
+  OPTIONS) for allowed origins only, with `Vary: Origin` and no credentials.
+- `sync/tools/e2e-local.mjs`: a local end-to-end run of the service process with two simulated clients.
 
 ### Changed
 

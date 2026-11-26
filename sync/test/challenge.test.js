@@ -19,6 +19,23 @@ import {ISSUER, SECRET, makeTestToken, makeToken, seconds, startServer} from './
 const moodleMac = (nonce, iss, ts) =>
     createHmac('sha256', SECRET).update('vrroom-sync/challenge/1\n' + nonce + '\n' + iss + '\n' + ts).digest('hex');
 
+describe('the pre-flight keys of the challenge', () => {
+    let server;
+    before(async () => {
+        server = await startServer({VRROOM_SYNC_ORIGINS: 'https://other.example.org', VRROOM_SYNC_MAX_ROOM_PEERS: '12',
+            VRROOM_SYNC_MAX_ROOMS: '20'});
+    });
+    after(() => server.close());
+
+    test('origin says refused when browsers from the issuer could not open the socket', async () => {
+        const response = await fetch(server.http + '/v1/challenge', {headers: {Authorization: 'Bearer ' + makeTestToken()}});
+        assert.equal(response.status, 200);
+        const body = await response.json();
+        assert.equal(body.origin, 'refused');
+        assert.deepEqual(body.limits, {peers: 12, rooms: 20});
+    });
+});
+
 describe('challenge over HTTP', () => {
     let server;
     before(async () => {
@@ -59,8 +76,10 @@ describe('challenge over HTTP', () => {
         assert.equal(body.status.rooms, 0);
         assert.equal(body.status.peers, 0);
         assert.ok(Number.isInteger(body.status.uptime) && body.status.uptime >= 0);
-        assert.deepEqual(Object.keys(body).sort(),
-            ['features', 'livekitadmin', 'mac', 'nonce', 'protocol', 'service', 'status', 'ts', 'version']);
+        assert.equal(body.origin, 'allowed');
+        assert.deepEqual(body.limits, {peers: 50, rooms: 1000});
+        assert.deepEqual(Object.keys(body).sort(), ['features', 'limits', 'livekitadmin', 'mac', 'nonce', 'origin', 'protocol',
+            'service', 'status', 'ts', 'version']);
     });
 
     test('the MAC uses the issuer without its trailing slash', async () => {

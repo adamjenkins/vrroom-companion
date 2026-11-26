@@ -105,3 +105,20 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
 - `/healthz`: `{status, service, protocol, version, features, livekit, uptime}`, HTTP 200 while running;
   `status` is `degraded` when LiveKit is `incomplete`, `unauthorised` or `unreachable`. The challenge
   answer carries the same `status` block plus `rooms` and `peers`.
+- Pre-flight keys for Moodle (`/v1/challenge` answer): `origin` is `allowed` when browsers from the
+  token's issuer (`new URL(iss).origin`) may open the socket, `refused` when that origin is missing from
+  `VRROOM_SYNC_ORIGINS` (the browser would get HTTP 403); `limits` is `{peers, rooms}`, the per-room and
+  total room caps (`VRROOM_SYNC_MAX_ROOM_PEERS`, `VRROOM_SYNC_MAX_ROOMS`).
+- `/healthz` answers CORS for allowed origins only (`Access-Control-Allow-Origin` echoed, `Vary: Origin`,
+  GET, no credentials; `OPTIONS` answers 204), so a Moodle page can check from the student's own browser
+  that the companion is reachable. The challenge and every other path send no CORS headers.
+
+## Local end-to-end run
+
+`node tools/e2e-local.mjs` (from `sync/`, after `npm ci`; `E2E_PORT` sets the port, default 18090) starts
+the real service process on 127.0.0.1 with a throw-away secret and a 2-second grace time, then plays
+Moodle (health, CORS, the challenge MAC and its pre-flight keys) and two browsers in one room (welcome
+features, a VR pose with both hands and gestures, a desktop pose, a state, a drop-out inside the grace
+time, a real drop-out after it, a wrong secret and a foreign origin). It prints one PASS/FAIL line per
+check, stops the service at the end and exits 1 on any failure. It needs neither Moodle nor LiveKit, so
+voice is not exercised.

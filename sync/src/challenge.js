@@ -29,7 +29,7 @@ export const challengeMac = (secret, nonce, iss, ts) =>
 /**
  * Create the challenge handler.
  *
- * @param {{secret: string, issuers: string[]}} config
+ * @param {{secret: string, issuers: string[], origins?: string[], maxRoomPeers?: number, maxRooms?: number}} config
  * @param {{now?: function(): number, livekitadmin?: boolean, status?: function(): Object}} options now in
  *     ms; status gives the service status for the answer ({livekit, uptime, rooms, peers}).
  * @returns {function(Object): {status: number, body: Object}} Takes the HTTP request.
@@ -57,6 +57,7 @@ export const createChallengeHandler = (config, options = {}) => {
                 {status: 401, body: {error: 'unauthorised'}};
         }
         const {nonce, iss} = result.claims;
+        const origins = Array.isArray(config.origins) ? config.origins : [];
         return {
             status: 200,
             body: {
@@ -68,6 +69,8 @@ export const createChallengeHandler = (config, options = {}) => {
                 livekitadmin,
                 features: [...FEATURES],
                 status: status(),
+                origin: origins.includes(new URL(iss).origin) ? 'allowed' : 'refused',
+                limits: {peers: config.maxRoomPeers || 0, rooms: config.maxRooms || 0},
                 mac: challengeMac(config.secret, nonce, iss, seconds),
             },
         };

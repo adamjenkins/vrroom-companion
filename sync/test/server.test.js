@@ -16,7 +16,7 @@ describe('HTTP', () => {
     });
     after(() => server.close());
 
-    test('GET /healthz answers ok, not cached, no CORS', async () => {
+    test('GET /healthz answers ok, not cached, no CORS without an Origin', async () => {
         const response = await fetch(server.http + '/healthz');
         assert.equal(response.status, 200);
         const body = await response.json();
@@ -27,6 +27,23 @@ describe('HTTP', () => {
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assert.match(response.headers.get('content-type'), /^application\/json/);
         assert.equal(response.headers.get('access-control-allow-origin'), null);
+    });
+
+    test('GET /healthz echoes CORS for an allowed origin only, without credentials', async () => {
+        const allowed = await fetch(server.http + '/healthz', {headers: {Origin: ORIGIN}});
+        assert.equal(allowed.headers.get('access-control-allow-origin'), ORIGIN);
+        assert.equal(allowed.headers.get('access-control-allow-credentials'), null);
+        assert.equal(allowed.headers.get('vary'), 'Origin');
+        assert.equal((await allowed.json()).service, 'vrroom-sync');
+        const foreign = await fetch(server.http + '/healthz', {headers: {Origin: 'https://evil.example.com'}});
+        assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+        await foreign.json();
+        const preflight = await fetch(server.http + '/healthz', {method: 'OPTIONS', headers: {Origin: ORIGIN}});
+        assert.equal(preflight.status, 204);
+        assert.equal(preflight.headers.get('access-control-allow-methods'), 'GET');
+        const challenge = await fetch(server.http + '/v1/challenge', {headers: {Origin: ORIGIN}});
+        assert.equal(challenge.headers.get('access-control-allow-origin'), null);
+        await challenge.json();
     });
 
     test('other paths and methods answer 404', async () => {

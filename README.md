@@ -332,7 +332,11 @@ To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image
   secret) or `unreachable` (no answer). vrroom-sync asks LiveKit once a minute. `status` is `degraded` when
   voice is set up but LiveKit is `incomplete`, `unauthorised` or `unreachable`: rooms work, voice does not.
   The answer is always HTTP 200 while the service runs. Moodle's connection test receives the same status,
-  plus the number of rooms and people, in the authenticated challenge answer.
+  plus the number of rooms and people, in the authenticated challenge answer, and two pre-flight keys:
+  `origin` (`allowed`, or `refused` when Moodle's address is missing from `VRROOM_SYNC_ORIGINS`, so
+  browsers would be turned away) and `limits` (the largest room and the number of rooms). Pages of an
+  allowed site may also read `/healthz` from the student's browser (CORS), to tell whether the
+  companion can be reached from that network.
 - **Refused connections:** each refusal writes a `join_refused` warning with a `reason` (at most once a
   minute per reason; `suppressed` counts the ones left out): `signature` (the Moodle secret differs from
   `VRROOM_SYNC_SECRET`), `issuer` (Moodle's address is not in `VRROOM_SYNC_ISSUERS`), `expired` or `times`
