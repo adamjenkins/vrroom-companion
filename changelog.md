@@ -10,6 +10,8 @@ All notable changes to this stack are documented here. The format follows
 - Feature `seats1`: the pose key `s` (seat number 1..400, `MAX_SEAT`) is relayed; `src/codec.js` copied from
   mod_vrroom's `live/codec.js` (2026-11-27). `FEATURES` is `['hands1', 'seats1']` (welcome, health, admin
   challenge). Tests: `test/seats.test.js`.
+- Feature `slides1`: the state key `sl` ({s: screen slot name, p: page 1..1000, `MAX_PAGE`}) is relayed. Tests:
+  `test/slides.test.js`.
 
 ## [0.2.0] - 2026-11-27
 

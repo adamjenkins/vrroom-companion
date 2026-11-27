@@ -5,6 +5,8 @@
 - **Seats in live rooms.** `vrroom-sync` passes on the seat a person sits on (the pose key `s`, feature
   `seats1`), so the others see them seated. A server without this update leaves the seat out: people
   then see a seated person standing at the seat. Update the server to have seats in companion mode.
+- **Slides in live rooms.** `vrroom-sync` passes on the slide a presenter shows on a room's screen (the state
+  key `sl`, feature `slides1`). A server without this update leaves it out: everyone pages on their own.
 
 ## 0.2.0 (2026-11-27)
 

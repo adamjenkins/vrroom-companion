@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-27, hands1 and seats1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-27, hands1, seats1 and slides1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -30,9 +30,10 @@
  *       left out (the pose itself still counts). Optional s ("seats1"): the seat the sender sits on, its
  *       number in the room's seats list (1..MAX_SEAT; 0 or anything else is left out: standing).
  *       At most 1024 bytes.
- * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]}.
- *       cam is there only while the sender's camera is on (older browsers leave it out, which
- *       reads as off). At most 512 bytes.
+ * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]
+ *       [, sl: {s, p}]}. cam is there only while the sender's camera is on (older browsers leave it out,
+ *       which reads as off). sl ("slides1"): the slide the sender last showed on a screen, s the screen
+ *       slot's name, p the page 1..MAX_PAGE; anything else is left out. At most 512 bytes.
  *
  * Anything else encodes and decodes to null. Messages come from other people's browsers: decode
  * rebuilds every message from known keys only.
@@ -61,6 +62,12 @@ const MAX_GESTURE = 3;
 
 /** Largest seat number in a pose's s ("seats1"): a room declares at most 400 seats. */
 export const MAX_SEAT = 400;
+
+/** Largest page in a state's sl ("slides1"). */
+export const MAX_PAGE = 1000;
+
+/** A screen slot's name (environment_registry SLOT_NAME_PATTERN). */
+const SCREEN_PATTERN = /^[a-z0-9][a-z0-9_]{0,59}$/;
 
 /** Pose modes in which hands and gestures are sent. */
 const IMMERSIVE_MODES = Object.freeze(['vr', 'mr', 'ar']);
@@ -288,6 +295,11 @@ const buildState = (message) => {
     const built = {t: 's', m: message.m, sc: message.sc, mic: message.mic};
     if (message.cam === true) {
         built.cam = true;
+    }
+    const sl = message.sl;
+    if (isObject(sl) && typeof sl.s === 'string' && SCREEN_PATTERN.test(sl.s) && Number.isInteger(sl.p)
+            && sl.p >= 1 && sl.p <= MAX_PAGE) {
+        built.sl = {s: sl.s, p: sl.p};
     }
     return built;
 };
