@@ -1,40 +1,53 @@
 # Changes
 
-## Unreleased
+## 0.2.0 (2026-11-27)
 
-- First version (VR room Phase 4): the container stack behind the *Companion service* run mode of
-  the VR room activity (`vrroomruntime_companion`). Live rooms of up to 50 people, with positions and
-  states relayed by `vrroom-sync` 0.1.0 (Node 22, WebSocket protocol `vrroom-sync.1`) and voice by a
-  LiveKit server. The stack stores nothing, grades nothing and logs no personal data; it accepts
-  only short-lived room tokens signed by the Moodle site with the shared secret.
-- Runs under rootless Podman (Quadlet units or `podman compose`) or Docker (`docker compose`).
-- Scripts to generate the secrets (`scripts/gen-secrets.sh`, optionally as Podman secrets) and to
-  render the LiveKit configuration (`scripts/render-livekit-config.sh`).
-- Reverse-proxy examples for nginx and Apache httpd (TLS and WebSocket).
-- An extension point in `vrroom-sync` for the Hubs observer bot of a later phase (not used yet).
-- `vrroom-sync` relays the camera flag (`cam`) of VR room's state messages again: its copy of the
-  VR room codec had not been updated since webcams were added to live rooms.
-- Collaborative sculpting (`mod_vrmakerspace` group work): `vrroom-sync` also orders the sculpting
-  operations of a room. Each operation gets a sequence number and goes to everyone in the room;
-  people who join late or reconnect catch up from the last 50 000 operations (at most 16 MB) kept in
-  memory while the room is in use. Backwards compatible with VR room clients
-  (`sync/README.md`).
-- `vrroom-sync` relays the `hz` op of `mod_vrmakerspace`, with which someone joining from a saved state has the room restart
-  its undo records, so every copy of a piece stays the same.
-- Collaborative polygon modelling (`mod_vrmakerspace`): `vrroom-sync` also relays the mesh operations
-  of the Model method: selecting, adding shapes, moving, extruding, insetting, bevelling, loop cuts,
-  merging, deleting, filling, flipping, mirroring and turning a mesh into clay. An older relay drops
-  these operations, so update it before people model in group work.
-- Hands that point and grab: `vrroom-sync` passes on what each hand of a headset user is doing (open,
-  pointing, gripping or pinching, and how far the trigger is pressed), so the others see it. It tells
-  browsers and Moodle's connection test that it can (feature `hands1`). Older browsers and older relays
-  keep working: they simply leave the gestures out.
-- A person whose connection dropped now stays in the room for 30 seconds (was 10) before the others are
-  told they left, so taking a headset off for a moment no longer shows as leaving and joining again.
-- Easier diagnosis: every refused connection is logged with its reason (wrong secret, site not allowed,
-  wrong origin, clock, full room and so on), a browser closed for unreadable messages is logged too, and
-  `/healthz` and Moodle's connection test now say whether voice (LiveKit) answers and accepts the key.
-- Live-room pre-flight: Moodle's connection test learns whether the companion accepts this site's
-  address and how big a room can be, and Moodle pages can check from the student's own browser that the
-  companion can be reached, so the activity can say plainly whether live rooms will work and why not.
-- A local end-to-end run (`sync/tools/e2e-local.mjs`) of the real service with two simulated people.
+This is the first tagged release of the VR room companion stack. The number 0.1.0 was used only during
+development and was never released.
+
+**Works with:**
+- the VR room activity (`mod_vrroom`) 0.2.0, version 2026112700;
+- the *Companion service* run mode (`vrroomruntime_companion`) 0.2.0, version 2026112700.
+
+Older versions of both plugins keep working with this server, and a 0.2.0 plugin works with an older
+server. Neither side requires the new features: when one side lacks one, it is left out (no hand
+gestures, or "unknown" in the pre-flight).
+
+**What it does:**
+- **Large live rooms.** This is the container stack behind the *Companion service* run mode. It runs
+  live rooms of up to 50 people (100 at most), with positions and states passed on by `vrroom-sync`
+  (Node 22) and voice by a LiveKit server.
+- **No personal data kept.** The stack stores nothing, grades nothing and logs no names or ids. It
+  accepts only short-lived room tokens that the Moodle site signs with the shared secret.
+- **How it runs.**
+  - Under rootless Podman (Quadlet units or `podman compose`) or Docker (`docker compose`).
+  - Scripts generate the secrets and the LiveKit configuration.
+  - Reverse-proxy examples are included for nginx and Apache httpd.
+
+**New in this release:**
+- **Hands that point and grab.** Others see what a headset user's hands are doing: open, pointing,
+  gripping or pinching, and how far the trigger is pressed.
+- **Group making in VR Makerspace.** Sculpting and polygon modelling done together stay the same for
+  everyone. People who join late or reconnect catch up.
+- **Short drop-outs stay quiet.** A person whose connection drops stays in the room for 30 seconds before
+  the others are told they left. Taking a headset off for a moment no longer shows as leaving.
+- **Diagnosis.**
+  - Every refused connection is written to the log with its reason: wrong secret, site not allowed,
+    wrong web address, clocks differ, room full.
+  - The server checks once a minute that voice is working.
+- **Live-room pre-flight.** The activity can say plainly before class whether live rooms will work, and
+  if not, why. Moodle's connection test learns:
+  - whether the companion accepts this site's address;
+  - how big a room can be;
+  - whether voice works.
+
+  Moodle pages can also check from the student's own browser that the companion can be reached.
+- **Webcams.** The camera on/off state of live rooms is passed on correctly.
+- **Local test run.** `sync/tools/e2e-local.mjs` runs the real server with two simulated people. It
+  needs neither Moodle nor voice.
+
+**Before you upgrade:**
+- Rebuild the `vrroom-sync` image as `localhost/vrroom-sync:0.2.0`, then restart. The install guide
+  shows how.
+- No settings have to change. `VRROOM_SYNC_ORIGINS` now also decides which Moodle sites may read
+  `/healthz` from a browser.

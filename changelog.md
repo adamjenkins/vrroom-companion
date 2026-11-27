@@ -5,9 +5,15 @@ All notable changes to this stack are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-27
+
+First tagged release (0.1.0 was the development version and was never released). Pairs with
+`mod_vrroom` 0.2.0 and `vrroomruntime_companion` 0.2.0 (both version 2026112700); older plugin versions
+keep working, and new keys are optional on both sides.
+
 ### Added
 
-- `vrroom-sync` 0.1.0: room sync service for VR room companion live rooms (Node 22, one dependency
+- `vrroom-sync`: room sync service for VR room companion live rooms (Node 22, one dependency
   `ws`), WebSocket protocol `vrroom-sync.1` on `/sync`, `/healthz`, the admin challenge
   `/v1/challenge`, HS256 room tokens verified with the shared secret, per-room capacity (default
   50), rate and size limits, optional removal from LiveKit when a person leaves, and an
@@ -51,6 +57,8 @@ All notable changes to this stack are documented here. The format follows
 
 ### Changed
 
+- Version 0.2.0 in `sync/package.json`, `/healthz`, `welcome` and the challenge answer (`version`), the
+  image label and the image tag `localhost/vrroom-sync:0.2.0` (`compose.yaml`, Quadlet unit, README).
 - `VRROOM_SYNC_GRACE_SECONDS` defaults to 30 (was 10).
 - A close with 4000 now carries the reason text `protocol`.
 
