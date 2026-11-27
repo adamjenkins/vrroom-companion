@@ -15,9 +15,10 @@ export const SERVER_VERSION = '0.2.0';
 
 /**
  * Optional features this server supports, announced in welcome and in the admin challenge. Clients
- * must ignore names they do not know. 'hands1': poses may carry the gesture key g (src/codec.js).
+ * must ignore names they do not know. 'hands1': poses may carry the gesture key g; 'seats1': poses may
+ * carry the seat key s (src/codec.js).
  */
-export const FEATURES = Object.freeze(['hands1']);
+export const FEATURES = Object.freeze(['hands1', 'seats1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;

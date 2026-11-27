@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-26, hands1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-27, hands1 and seats1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -27,7 +27,9 @@
  *       ("hands1"): per hand a gesture code (GESTURES; any other value reads as 0, open) and a
  *       trigger amount 0..1 with 2 decimals; kept only when m is 'vr', 'mr' or 'ar' and at least
  *       one hand is there, an absent hand's pair is 0, 0, and a g that is not an array of four is
- *       left out (the pose itself still counts). At most 1024 bytes.
+ *       left out (the pose itself still counts). Optional s ("seats1"): the seat the sender sits on, its
+ *       number in the room's seats list (1..MAX_SEAT; 0 or anything else is left out: standing).
+ *       At most 1024 bytes.
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]}.
  *       cam is there only while the sender's camera is on (older browsers leave it out, which
  *       reads as off). At most 512 bytes.
@@ -56,6 +58,9 @@ export const GESTURES = Object.freeze({open: 0, point: 1, grip: 2, pinch: 3});
 
 /** Largest gesture code. */
 const MAX_GESTURE = 3;
+
+/** Largest seat number in a pose's s ("seats1"): a room declares at most 400 seats. */
+export const MAX_SEAT = 400;
 
 /** Pose modes in which hands and gestures are sent. */
 const IMMERSIVE_MODES = Object.freeze(['vr', 'mr', 'ar']);
@@ -254,6 +259,9 @@ const buildPose = (message) => {
     const gestures = checkGestures(message.g, message.m, left.pose, right.pose);
     if (gestures) {
         built.g = gestures;
+    }
+    if (Number.isInteger(message.s) && message.s >= 1 && message.s <= MAX_SEAT) {
+        built.s = message.s;
     }
     return built;
 };

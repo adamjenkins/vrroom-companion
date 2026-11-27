@@ -5,6 +5,12 @@ All notable changes to this stack are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Feature `seats1`: the pose key `s` (seat number 1..400, `MAX_SEAT`) is relayed; `src/codec.js` copied from
+  mod_vrroom's `live/codec.js` (2026-11-27). `FEATURES` is `['hands1', 'seats1']` (welcome, health, admin
+  challenge). Tests: `test/seats.test.js`.
+
 ## [0.2.0] - 2026-11-27
 
 First tagged release (0.1.0 was the development version and was never released). Pairs with

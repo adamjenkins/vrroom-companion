@@ -23,7 +23,7 @@ const pose = (overrides = {}) => Object.assign({
 
 test('the gesture codes are the agreed ones and the server announces hands1', () => {
     assert.deepEqual(GESTURES, {open: 0, point: 1, grip: 2, pinch: 3});
-    assert.deepEqual(FEATURES, ['hands1']);
+    assert.deepEqual(FEATURES, ['hands1', 'seats1']);
 });
 
 test('g is kept for an immersive pose with hands, after r, with amounts rounded and clamped', () => {
@@ -82,7 +82,7 @@ describe('relaying', () => {
     test('welcome lists hands1, and another peer receives the gestures', async () => {
         const a = await joinAs(server, {sub: peerId(201), room: roomId(201)});
         const b = await joinAs(server, {sub: peerId(202), room: roomId(201)});
-        assert.deepEqual(a.welcome.features, ['hands1']);
+        assert.deepEqual(a.welcome.features, ['hands1', 'seats1']);
         a.client.send({t: 'pose', d: JSON.stringify(pose({q: 9, g: [1, 0.3, 2, 1], extra: 'dropped'}))});
         const frame = await b.client.next('poses');
         const [sender, text] = frame.b[0];

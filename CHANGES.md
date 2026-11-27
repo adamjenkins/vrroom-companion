@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- **Seats in live rooms.** `vrroom-sync` passes on the seat a person sits on (the pose key `s`, feature
+  `seats1`), so the others see them seated. A server without this update leaves the seat out: people
+  then see a seated person standing at the seat. Update the server to have seats in companion mode.
+
 ## 0.2.0 (2026-11-27)
 
 This is the first tagged release of the VR room companion stack. The number 0.1.0 was used only during

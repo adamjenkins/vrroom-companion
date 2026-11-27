@@ -22,7 +22,7 @@ describe('HTTP', () => {
         const body = await response.json();
         assert.ok(Number.isInteger(body.uptime) && body.uptime >= 0);
         delete body.uptime;
-        assert.deepEqual(body, {status: 'ok', service: 'vrroom-sync', protocol: 1, version: '0.2.0', features: ['hands1'],
+        assert.deepEqual(body, {status: 'ok', service: 'vrroom-sync', protocol: 1, version: '0.2.0', features: ['hands1', 'seats1'],
             livekit: 'off'});
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assert.match(response.headers.get('content-type'), /^application\/json/);
