@@ -83,7 +83,7 @@ test('server frame builders', () => {
         peers: [{p: peerId(2), name: 'Kim', kind: 'preview', s: STATE}],
         exp: 123,
         posehz: 15,
-        features: ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1'],
+        features: ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1'],
     });
     assert.deepEqual(JSON.parse(Protocol.join(other)), {t: 'join', peer: {p: peerId(2), name: 'Kim', kind: 'preview'}});
     assert.deepEqual(JSON.parse(Protocol.leave(peerId(2), 'timeout')), {t: 'leave', p: peerId(2), r: 'timeout'});

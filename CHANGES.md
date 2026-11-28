@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Walk goals in live rooms.** `vrroom-sync` passes on the floor point someone is walking to (the state key `wg`,
+  feature `goal1`), so two people stepping up to an exhibit at once are sent to different standing places.
 - **Who may present, from Moodle.** A join token may carry `present: true` (Moodle signs it for people with the
   "Present in live rooms" capability). `vrroom-sync` passes it on with that person in `welcome` and `join`, and
   announces a change when a newer token for the same person differs. Browsers take a floor, a questions switch,

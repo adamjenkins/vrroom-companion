@@ -59,3 +59,13 @@ test('a dance is relayed (dance1), and bad ones left out', () => {
         assert.equal('dn' in d, false, JSON.stringify(bad));
     }
 });
+
+test('a walk goal is relayed (goal1), rounded, and bad ones left out', () => {
+    const s = decode('state', encode('state', state({wg: {x: 3.14159, z: -10.005}})));
+    assert.deepEqual(s.wg, {x: 3.14, z: -10.01});
+    for (const bad of [{x: 1}, {x: 'a', z: 1}, {x: 1, z: 20000}, 'x']) {
+        const d = decode('state', encode('state', state({wg: bad})));
+        assert.ok(d, JSON.stringify(bad));
+        assert.equal('wg' in d, false, JSON.stringify(bad));
+    }
+});

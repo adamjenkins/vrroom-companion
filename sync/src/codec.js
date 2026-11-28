@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1, floor1 and dance1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1 and goal1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -391,6 +391,12 @@ const buildState = (message) => {
     if (isObject(dn) && typeof dn.m === 'string' && MOVE_NAME.test(dn.m) && Number.isFinite(dn.s) && dn.s > 0
             && dn.s < 1e14 && intWithin(dn.n, 0, 2147483647)) {
         built.dn = {m: dn.m, s: Math.round(dn.s), n: dn.n};
+    }
+    // A walk goal ("goal1"): the floor point [x, z] (m) this person is walking to, so others do not choose the same
+    // standing place.
+    const wg = message.wg;
+    if (isObject(wg) && Number.isFinite(wg.x) && Number.isFinite(wg.z) && Math.abs(wg.x) <= 10000 && Math.abs(wg.z) <= 10000) {
+        built.wg = {x: Math.round(wg.x * 100) / 100, z: Math.round(wg.z * 100) / 100};
     }
     return built;
 };

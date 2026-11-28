@@ -19,9 +19,9 @@ export const SERVER_VERSION = '0.2.0';
  * carry the seat key s; 'slides1': states may carry the slide key sl; 'actors1': poses may carry the shared actors
  * key a; 'exhibit1': states may carry the exhibits key ex (src/codec.js); 'floor1': states may carry a raised hand (hd)
  * and a presenter's floor and questions record (qa), which receivers take only from a presenter; 'dance1': states may
- * carry the move being danced (dn).
+ * carry the move being danced (dn); 'goal1': states may carry the floor point someone walks to (wg).
  */
-export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1']);
+export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
