@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Exhibits in live rooms.** `vrroom-sync` passes on the state of the exhibits a presenter changes (the state key `ex`,
+  feature `exhibit1`: their time, layers and the part pointed at), so everyone sees the same moment of the same
+  exhibit, also people who join later. A server without this update leaves them out: then each person's exhibit runs
+  on its own. Update the server to share exhibits in companion mode.
 - **Shared cats in live rooms.** `vrroom-sync` passes on the room's shared actors that one browser drives (the pose
   key `a`, feature `actors1`), so everyone sees the same cats. A server without this update leaves them out: then
   each person's browser runs its own cats, which are not in the same places for everyone. Update the server to share
