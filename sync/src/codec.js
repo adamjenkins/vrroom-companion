@@ -91,6 +91,9 @@ export const MAX_PAGE = 1000;
 /** Most exhibit records in a state's ex ("exhibit1"). */
 export const MAX_EXHIBITS = 3;
 
+/** Most numbers of an exhibit record's simulation (v: start, accumulators, parameter values). */
+export const MAX_SIM = 12;
+
 /** Largest part index and marker index of an exhibit record (package_reader MAX_PARTS, MAX_MARKERS). */
 export const MAX_PART = 63;
 export const MAX_MARKER = 19;
@@ -451,6 +454,13 @@ const exhibitRecord = (r) => {
     if (r.x !== undefined && r.x > 0) {
         record.x = r.x;
     }
+    // A simulation's start, accumulators and parameter values (slice 7): at most MAX_SIM numbers, each finite.
+    if (r.v !== undefined) {
+        if (!Array.isArray(r.v) || r.v.length < 1 || r.v.length > MAX_SIM || !r.v.every((n) => isNumber(n) && Math.abs(n) <= 1e9)) {
+            return null;
+        }
+        record.v = r.v.map((n) => Math.round(n * 1000) / 1000);
+    }
     return record;
 };
 
@@ -495,7 +505,15 @@ export const encode = (channel, message) => {
     if (!built) {
         return null;
     }
-    const text = JSON.stringify(built);
+    let text = JSON.stringify(built);
+    // A state too large with several exhibits drops the oldest exhibit records (listed oldest first) until it fits,
+    // rather than losing the whole state (the hand, the slide, the dance).
+    if (channel === 'state' && Array.isArray(built.ex)) {
+        while (byteLength(text) > LIMITS.state && built.ex.length > 1) {
+            built.ex.shift();
+            text = JSON.stringify(built);
+        }
+    }
     return byteLength(text) <= LIMITS[channel] ? text : null;
 };
 
