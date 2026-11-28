@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Shared cats in live rooms.** `vrroom-sync` passes on the room's shared actors that one browser drives (the pose
+  key `a`, feature `actors1`), so everyone sees the same cats. A server without this update leaves them out: then
+  each person's browser runs its own cats, which are not in the same places for everyone. Update the server to share
+  them in companion mode.
 - **Seats in live rooms.** `vrroom-sync` passes on the seat a person sits on (the pose key `s`, feature
   `seats1`), so the others see them seated. A server without this update leaves the seat out: people
   then see a seated person standing at the seat. Update the server to have seats in companion mode.
