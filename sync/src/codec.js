@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-27, hands1, seats1 and slides1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-28, hands1, seats1, slides1 and actors1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -29,6 +29,11 @@
  *       one hand is there, an absent hand's pair is 0, 0, and a g that is not an array of four is
  *       left out (the pose itself still counts). Optional s ("seats1"): the seat the sender sits on, its
  *       number in the room's seats list (1..MAX_SEAT; 0 or anything else is left out: standing).
+ *       Optional a ("actors1"): the room's shared actors (creatures, later characters), sent only by the
+ *       browser that drives them: up to MAX_ACTORS entries [k, x, y, z, yaw, st], k the actor's key
+ *       (ACTOR_KEY), x/y/z its feet in room coordinates (|v| <= 1000, 2 decimals), yaw in degrees
+ *       (integer, -180..180), st what it does (an integer 0..MAX_ACTOR_STATE, the creature's STATES
+ *       index); a bad entry is left out, and so is a with none left.
  *       At most 1024 bytes.
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]
  *       [, sl: {s, p}]}. cam is there only while the sender's camera is on (older browsers leave it out,
@@ -59,6 +64,15 @@ export const GESTURES = Object.freeze({open: 0, point: 1, grip: 2, pinch: 3});
 
 /** Largest gesture code. */
 const MAX_GESTURE = 3;
+
+/** Most actors in one pose (the actors1 key a). */
+export const MAX_ACTORS = 8;
+
+/** Largest actor state code. */
+export const MAX_ACTOR_STATE = 31;
+
+/** An actor's key. */
+export const ACTOR_KEY = /^[a-z0-9][a-z0-9-]{0,23}$/;
 
 /** Largest seat number in a pose's s ("seats1"): a room declares at most 400 seats. */
 export const MAX_SEAT = 400;
@@ -270,7 +284,38 @@ const buildPose = (message) => {
     if (Number.isInteger(message.s) && message.s >= 1 && message.s <= MAX_SEAT) {
         built.s = message.s;
     }
+    const actors = checkActors(message.a);
+    if (actors) {
+        built.a = actors;
+    }
     return built;
+};
+
+/**
+ * Check the actors of a pose ("actors1"): keep the valid entries, rounded.
+ *
+ * @param {*} list
+ * @returns {Array|null}
+ */
+const checkActors = (list) => {
+    if (!Array.isArray(list) || list.length === 0 || list.length > MAX_ACTORS) {
+        return null;
+    }
+    const kept = [];
+    list.forEach((entry) => {
+        if (!Array.isArray(entry) || entry.length !== 6 || typeof entry[0] !== 'string' || !ACTOR_KEY.test(entry[0])) {
+            return;
+        }
+        const [x, y, z, yaw, st] = entry.slice(1);
+        const inside = [x, y, z].every((v) => typeof v === 'number' && Number.isFinite(v)
+            && Math.abs(v) <= LIMITS.maxcoord);
+        if (!inside || !Number.isInteger(yaw) || yaw < -180 || yaw > 180 || !Number.isInteger(st) || st < 0
+                || st > MAX_ACTOR_STATE) {
+            return;
+        }
+        kept.push([entry[0], Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, yaw, st]);
+    });
+    return kept.length ? kept : null;
 };
 
 /**
