@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 Adam Jenkins <adam@wisecat.net>
+// vrroom-sync tests: the exhibit1 key ex of states (the shared exhibit records, codec rules).
+
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {decode, encode, MAX_EXHIBITS} from '../src/codec.js';
+import {FEATURES} from '../src/protocol.js';
+
+const state = (overrides = {}) => Object.assign({t: 's', m: '3d', sc: 'scene1', mic: 'off'}, overrides);
+const record = (overrides = {}) => Object.assign({i: 'x-5b0e8f3c-1c2d-4e5f-8a9b-0c1d2e3f4a5b', n: 4, t: [1.25, 0.5, 1795850000000],
+    l: 3, h: 2, m: 1}, overrides);
+
+test('the server announces exhibit1, and three exhibit records fit beside a slide in a state', () => {
+    assert.ok(FEATURES.includes('exhibit1'));
+    const three = [record(), record({i: 'x-b', n: 9}), record({i: 'x-c', t: [0, 0, 0], h: -1, m: -1})];
+    const text = encode('state', state({sl: {s: 'screen', p: 2}, ex: three}));
+    assert.ok(text);
+    assert.deepEqual(decode('state', text).ex, three);
+});
+
+test('bad exhibit records are left out and the state still counts', () => {
+    for (const ex of [[record({i: 'bad id'})], [record({n: -1})], [record({t: [1, 99, 0]})], [record({t: [1, 1]})],
+        [record({l: 256})], [record({h: 64})], [record({m: 20})], 'x', null]) {
+        const decoded = decode('state', encode('state', state({ex: ex})));
+        assert.ok(decoded);
+        assert.equal('ex' in decoded, false, JSON.stringify(ex));
+    }
+    const many = Array.from({length: MAX_EXHIBITS + 2}, (v, i) => record({i: 'x-' + i}));
+    assert.equal(decode('state', encode('state', state({ex: many}))).ex.length, MAX_EXHIBITS);
+});

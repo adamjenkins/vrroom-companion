@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-28, hands1, seats1, slides1 and actors1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-28, hands1, seats1, slides1, actors1 and exhibit1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -36,9 +36,15 @@
  *       index); a bad entry is left out, and so is a with none left.
  *       At most 1024 bytes.
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]
- *       [, sl: {s, p}]}. cam is there only while the sender's camera is on (older browsers leave it out,
- *       which reads as off). sl ("slides1"): the slide the sender last showed on a screen, s the screen
- *       slot's name, p the page 1..MAX_PAGE; anything else is left out. At most 512 bytes.
+ *       [, sl: {s, p}][, ex: [...]]}. cam is there only while the sender's camera is on (older browsers leave
+ *       it out, which reads as off). sl ("slides1"): the slide the sender last showed on a screen, s the screen
+ *       slot's name, p the page 1..MAX_PAGE; anything else is left out.
+ *       ex ("exhibit1"): up to MAX_EXHIBITS records of the exhibits the sender last changed, each
+ *       {i: the placed exhibit's id, n: the sender's change counter (0..2^31-1), t: [phase, rate, t0] (the
+ *       exhibit's clock: phase seconds 0..3600 and rate -16..16 to 3 decimals, t0 the sender's clock in ms, an
+ *       integer 0..1e13), l: the layers shown (a bit mask 0..255), h: the highlighted part (-1..MAX_PART),
+ *       m: the marker last jumped to (-1..MAX_MARKER)}; a bad record is left out, and so is ex with none left.
+ *       At most 512 bytes.
  *
  * Anything else encodes and decodes to null. Messages come from other people's browsers: decode
  * rebuilds every message from known keys only.
@@ -79,6 +85,16 @@ export const MAX_SEAT = 400;
 
 /** Largest page in a state's sl ("slides1"). */
 export const MAX_PAGE = 1000;
+
+/** Most exhibit records in a state's ex ("exhibit1"). */
+export const MAX_EXHIBITS = 3;
+
+/** Largest part index and marker index of an exhibit record (package_reader MAX_PARTS, MAX_MARKERS). */
+export const MAX_PART = 63;
+export const MAX_MARKER = 19;
+
+/** A placed exhibit's id (scene_validator ID_PATTERN). */
+const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** A screen slot's name (environment_registry SLOT_NAME_PATTERN). */
 const SCREEN_PATTERN = /^[a-z0-9][a-z0-9_]{0,59}$/;
@@ -346,7 +362,41 @@ const buildState = (message) => {
             && sl.p >= 1 && sl.p <= MAX_PAGE) {
         built.sl = {s: sl.s, p: sl.p};
     }
+    const ex = buildExhibits(message.ex);
+    if (ex) {
+        built.ex = ex;
+    }
     return built;
+};
+
+/**
+ * Check the exhibit records of a state ("exhibit1"): keep the valid ones, rounded.
+ *
+ * @param {*} list The state's ex.
+ * @returns {Object[]|null}
+ */
+const buildExhibits = (list) => {
+    if (!Array.isArray(list)) {
+        return null;
+    }
+    const round3 = (v) => Math.round(v * 1000) / 1000;
+    const kept = [];
+    list.slice(0, MAX_EXHIBITS).forEach((r) => {
+        if (!isObject(r) || typeof r.i !== 'string' || !EXHIBIT_ID.test(r.i) || !Number.isInteger(r.n) || r.n < 0
+                || r.n > 2147483647 || !Array.isArray(r.t) || r.t.length !== 3 || !r.t.every(isNumber)) {
+            return;
+        }
+        const [phase, rate, t0] = r.t;
+        if (phase < 0 || phase > 3600 || Math.abs(rate) > 16 || !Number.isInteger(t0) || t0 < 0 || t0 > 1e13) {
+            return;
+        }
+        const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+        if (!int(r.l, 0, 255) || !int(r.h, -1, MAX_PART) || !int(r.m, -1, MAX_MARKER)) {
+            return;
+        }
+        kept.push({i: r.i, n: r.n, t: [round3(phase), round3(rate), t0], l: r.l, h: r.h, m: r.m});
+    });
+    return kept.length ? kept : null;
 };
 
 /**
