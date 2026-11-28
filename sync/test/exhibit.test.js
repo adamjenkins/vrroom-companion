@@ -49,3 +49,13 @@ test('a raised hand and a presenter\'s floor record are relayed (floor1), and ba
     }
     assert.equal('hd' in decode('state', encode('state', state({hd: 1}))), false);
 });
+
+test('a dance is relayed (dance1), and bad ones left out', () => {
+    const s = decode('state', encode('state', state({dn: {m: 'macarena', s: 1764400000000, n: 2}})));
+    assert.deepEqual(s.dn, {m: 'macarena', s: 1764400000000, n: 2});
+    for (const bad of [{m: 'Bad Name', s: 1, n: 1}, {m: 'spin', s: -5, n: 1}, {m: 'spin', s: 1, n: -1}, {m: 'spin', n: 1}, 'x']) {
+        const d = decode('state', encode('state', state({dn: bad})));
+        assert.ok(d, JSON.stringify(bad));
+        assert.equal('dn' in d, false, JSON.stringify(bad));
+    }
+});

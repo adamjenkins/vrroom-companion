@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Dancing in live rooms.** `vrroom-sync` passes on the move someone is dancing (the state key `dn`, feature `dance1`:
+  the move's name, when it started and a counter), so everyone sees the same moment of it.
 - **Raised hands in live rooms.** `vrroom-sync` passes on a raised hand (`hd`) and a presenter's floor and questions
   record (`qa`, feature `floor1`). Browsers take a floor or a "questions closed" only from a presenter, which the
   companion's peers do not yet identify, so through the companion hands go up but nobody can be given the floor yet.

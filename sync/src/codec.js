@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1 and floor1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1, floor1 and dance1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -97,6 +97,9 @@ export const MAX_MARKER = 19;
 
 /** A placed exhibit's id (scene_validator ID_PATTERN). */
 const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** @var {RegExp} A dance move's name (live/avatarmotion MOVES keys). */
+const MOVE_NAME = /^[a-z][a-z0-9]{0,23}$/;
 
 /** A screen slot's name (environment_registry SLOT_NAME_PATTERN). */
 const SCREEN_PATTERN = /^[a-z0-9][a-z0-9_]{0,59}$/;
@@ -381,6 +384,13 @@ const buildState = (message) => {
         if (typeof qa.lo === 'string' && EXHIBIT_ID.test(qa.lo)) {
             built.qa.lo = qa.lo;
         }
+    }
+    // A dance ("dance1"): the move's name (m, the receiver plays only a move it knows), when it started on the sender's
+    // clock (s, ms) and a counter (n), so the same move twice is two dances.
+    const dn = message.dn;
+    if (isObject(dn) && typeof dn.m === 'string' && MOVE_NAME.test(dn.m) && Number.isFinite(dn.s) && dn.s > 0
+            && dn.s < 1e14 && intWithin(dn.n, 0, 2147483647)) {
+        built.dn = {m: dn.m, s: Math.round(dn.s), n: dn.n};
     }
     return built;
 };
