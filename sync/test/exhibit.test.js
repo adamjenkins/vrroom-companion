@@ -29,3 +29,11 @@ test('bad exhibit records are left out and the state still counts', () => {
     const many = Array.from({length: MAX_EXHIBITS + 2}, (v, i) => record({i: 'x-' + i}));
     assert.equal(decode('state', encode('state', state({ex: many}))).ex.length, MAX_EXHIBITS);
 });
+
+test('the cutting plane, explode and x-ray of slice 3 are relayed, and bad ones refuse the record', () => {
+    const full = record({p: -0.05, a: 0.75, x: 1});
+    assert.deepEqual(decode('state', encode('state', state({ex: [full]}))).ex[0], full);
+    for (const bad of [{p: 99}, {a: 2}, {x: 300}]) {
+        assert.equal('ex' in decode('state', encode('state', state({ex: [record(bad)]}))), false, JSON.stringify(bad));
+    }
+});

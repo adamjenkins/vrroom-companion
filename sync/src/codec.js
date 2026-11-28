@@ -43,7 +43,9 @@
  *       {i: the placed exhibit's id, n: the sender's change counter (0..2^31-1), t: [phase, rate, t0] (the
  *       exhibit's clock: phase seconds 0..3600 and rate -16..16 to 3 decimals, t0 the sender's clock in ms, an
  *       integer 0..1e13), l: the layers shown (a bit mask 0..255), h: the highlighted part (-1..MAX_PART),
- *       m: the marker last jumped to (-1..MAX_MARKER)}; a bad record is left out, and so is ex with none left.
+ *       m: the marker last jumped to (-1..MAX_MARKER), and optionally p: the cutting plane's offset in metres
+ *       (|p| <= 40, 3 decimals; null or absent: not cut), a: how far apart it is exploded (0..1, 3 decimals),
+ *       x: the layers seen through (a bit mask 0..255)}; a bad record is left out, and so is ex with none left.
  *       At most 512 bytes.
  *
  * Anything else encodes and decodes to null. Messages come from other people's browsers: decode
@@ -379,25 +381,67 @@ const buildExhibits = (list) => {
     if (!Array.isArray(list)) {
         return null;
     }
-    const round3 = (v) => Math.round(v * 1000) / 1000;
-    const kept = [];
-    list.slice(0, MAX_EXHIBITS).forEach((r) => {
-        if (!isObject(r) || typeof r.i !== 'string' || !EXHIBIT_ID.test(r.i) || !Number.isInteger(r.n) || r.n < 0
-                || r.n > 2147483647 || !Array.isArray(r.t) || r.t.length !== 3 || !r.t.every(isNumber)) {
-            return;
-        }
-        const [phase, rate, t0] = r.t;
-        if (phase < 0 || phase > 3600 || Math.abs(rate) > 16 || !Number.isInteger(t0) || t0 < 0 || t0 > 1e13) {
-            return;
-        }
-        const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-        if (!int(r.l, 0, 255) || !int(r.h, -1, MAX_PART) || !int(r.m, -1, MAX_MARKER)) {
-            return;
-        }
-        kept.push({i: r.i, n: r.n, t: [round3(phase), round3(rate), t0], l: r.l, h: r.h, m: r.m});
-    });
+    const kept = list.slice(0, MAX_EXHIBITS).map(exhibitRecord).filter((r) => r !== null);
     return kept.length ? kept : null;
 };
+
+/**
+ * Whether a value is an integer within bounds.
+ *
+ * @param {*} v The value.
+ * @param {number} lo Lowest.
+ * @param {number} hi Highest.
+ * @returns {boolean}
+ */
+const intWithin = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+
+/**
+ * One exhibit record rebuilt from its known keys, rounded, or null when it is not valid.
+ *
+ * @param {*} r The record.
+ * @returns {Object|null}
+ */
+const exhibitRecord = (r) => {
+    if (!isObject(r) || typeof r.i !== 'string' || !EXHIBIT_ID.test(r.i) || !intWithin(r.n, 0, 2147483647)
+            || !exhibitClockOk(r.t)) {
+        return null;
+    }
+    const [phase, rate, t0] = r.t;
+    if (!intWithin(r.l, 0, 255) || !intWithin(r.h, -1, MAX_PART) || !intWithin(r.m, -1, MAX_MARKER) || !exhibitLookOk(r)) {
+        return null;
+    }
+    const round3 = (v) => Math.round(v * 1000) / 1000;
+    const record = {i: r.i, n: r.n, t: [round3(phase), round3(rate), t0], l: r.l, h: r.h, m: r.m};
+    if (r.p !== undefined && r.p !== null) {
+        record.p = round3(r.p);
+    }
+    if (r.a !== undefined && r.a > 0) {
+        record.a = round3(r.a);
+    }
+    if (r.x !== undefined && r.x > 0) {
+        record.x = r.x;
+    }
+    return record;
+};
+
+/**
+ * Whether an exhibit record's clock [phase, rate, t0] is valid.
+ *
+ * @param {*} t The clock.
+ * @returns {boolean}
+ */
+const exhibitClockOk = (t) => Array.isArray(t) && t.length === 3 && t.every(isNumber) && t[0] >= 0 && t[0] <= 3600
+    && Math.abs(t[1]) <= 16 && intWithin(t[2], 0, 1e13);
+
+/**
+ * Whether a record's cutaway, explode and x-ray (slice 3, each optional) are valid.
+ *
+ * @param {Object} r The record.
+ * @returns {boolean}
+ */
+const exhibitLookOk = (r) => (r.p === undefined || r.p === null || (isNumber(r.p) && Math.abs(r.p) <= 40))
+    && (r.a === undefined || (isNumber(r.a) && r.a >= 0 && r.a <= 1))
+    && (r.x === undefined || intWithin(r.x, 0, 255));
 
 /**
  * Encode a message for a channel.
