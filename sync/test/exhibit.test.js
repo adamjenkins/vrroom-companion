@@ -37,3 +37,15 @@ test('the cutting plane, explode and x-ray of slice 3 are relayed, and bad ones 
         assert.equal('ex' in decode('state', encode('state', state({ex: [record(bad)]}))), false, JSON.stringify(bad));
     }
 });
+
+test('a raised hand and a presenter\'s floor record are relayed (floor1), and bad ones left out', () => {
+    const s = decode('state', encode('state', state({hd: true, qa: {f: 'peer-b', q: 0, n: 3, lo: 'peer-c'}})));
+    assert.equal(s.hd, true);
+    assert.deepEqual(s.qa, {f: 'peer-b', q: 0, n: 3, lo: 'peer-c'});
+    for (const bad of [{f: 'bad id', q: 0, n: 1}, {f: '', q: 2, n: 1}, {f: '', q: 0, n: -1}, 'x']) {
+        const d = decode('state', encode('state', state({qa: bad})));
+        assert.ok(d, JSON.stringify(bad));
+        assert.equal('qa' in d, false, JSON.stringify(bad));
+    }
+    assert.equal('hd' in decode('state', encode('state', state({hd: 1}))), false);
+});

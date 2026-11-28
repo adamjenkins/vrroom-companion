@@ -17,9 +17,10 @@ export const SERVER_VERSION = '0.2.0';
  * Optional features this server supports, announced in welcome and in the admin challenge. Clients
  * must ignore names they do not know. 'hands1': poses may carry the gesture key g; 'seats1': poses may
  * carry the seat key s; 'slides1': states may carry the slide key sl; 'actors1': poses may carry the shared actors
- * key a; 'exhibit1': states may carry the exhibits key ex (src/codec.js).
+ * key a; 'exhibit1': states may carry the exhibits key ex (src/codec.js); 'floor1': states may carry a raised hand (hd)
+ * and a presenter's floor and questions record (qa), which receivers take only from a presenter.
  */
-export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1']);
+export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;

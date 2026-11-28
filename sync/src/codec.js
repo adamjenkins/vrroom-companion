@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-28, hands1, seats1, slides1, actors1 and exhibit1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1 and floor1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -367,6 +367,20 @@ const buildState = (message) => {
     const ex = buildExhibits(message.ex);
     if (ex) {
         built.ex = ex;
+    }
+    // Raised hands ("floor1"): hd while this person's hand is up; qa from a presenter: who has the floor (f, '' for
+    // nobody), whether questions are closed (q), a change counter (n) and a hand the presenter lowered (lo, optional).
+    // Receivers take qa only from presenters.
+    if (message.hd === true) {
+        built.hd = true;
+    }
+    const qa = message.qa;
+    if (isObject(qa) && typeof qa.f === 'string' && (qa.f === '' || EXHIBIT_ID.test(qa.f)) && (qa.q === 0 || qa.q === 1)
+            && intWithin(qa.n, 0, 2147483647)) {
+        built.qa = {f: qa.f, q: qa.q, n: qa.n};
+        if (typeof qa.lo === 'string' && EXHIBIT_ID.test(qa.lo)) {
+            built.qa.lo = qa.lo;
+        }
     }
     return built;
 };
