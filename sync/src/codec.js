@@ -73,8 +73,8 @@ export const GESTURES = Object.freeze({open: 0, point: 1, grip: 2, pinch: 3});
 /** Largest gesture code. */
 const MAX_GESTURE = 3;
 
-/** Most actors in one pose (the actors1 key a). */
-export const MAX_ACTORS = 8;
+/** Most actors in one pose (the actors1 key a): up to 6 creatures and 6 patrolling characters. */
+export const MAX_ACTORS = 12;
 
 /** Largest actor state code. */
 export const MAX_ACTOR_STATE = 31;
@@ -508,6 +508,13 @@ export const encode = (channel, message) => {
     let text = JSON.stringify(built);
     // A state too large with several exhibits drops the oldest exhibit records (listed oldest first) until it fits,
     // rather than losing the whole state (the hand, the slide, the dance).
+    // A pose too large with many actors drops actors from the end (the characters after the creatures) until it fits.
+    if (channel === 'pose' && Array.isArray(built.a)) {
+        while (byteLength(text) > LIMITS.pose && built.a.length > 1) {
+            built.a.pop();
+            text = JSON.stringify(built);
+        }
+    }
     if (channel === 'state' && Array.isArray(built.ex)) {
         while (byteLength(text) > LIMITS.state && built.ex.length > 1) {
             built.ex.shift();

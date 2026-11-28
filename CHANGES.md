@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **More shared actors.** A pose may carry up to 12 shared actors (was 8): the room's cats and the people who walk
+  between points. A pose too large for its limit drops actors from the end instead of being refused.
 - **Walk goals in live rooms.** `vrroom-sync` passes on the floor point someone is walking to (the state key `wg`,
   feature `goal1`), so two people stepping up to an exhibit at once are sent to different standing places.
 - **Who may present, from Moodle.** A join token may carry `present: true` (Moodle signs it for people with the
