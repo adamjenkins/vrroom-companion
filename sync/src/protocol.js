@@ -173,7 +173,10 @@ export const parseClient = (data, isBinary) => {
  * @param {{sub: string, name: string, kind: string}} peer
  * @returns {{p: string, name: string, kind: string}}
  */
-const peerInfo = (peer) => ({p: peer.sub, name: peer.name, kind: peer.kind});
+const peerInfo = (peer) => Object.assign({p: peer.sub, name: peer.name, kind: peer.kind},
+    // Only someone whose Moodle token says they may present carries present (browsers take a presenter's floor,
+    // questions, slides and exhibits from them); left out otherwise, so older clients see the same frame.
+    peer.present === true ? {present: true} : {});
 
 /**
  * welcome frame.

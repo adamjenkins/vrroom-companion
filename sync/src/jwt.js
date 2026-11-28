@@ -159,8 +159,10 @@ export const verify = (token, secret, {purpose, issuers, now, maxLifetime}) => {
                     !Number.isInteger(claims.max) || claims.max < 2 || claims.max > 100) {
                 return fail(UNAUTHORISED, 'claims');
             }
+            // present: Moodle signs it only for someone who may present (mod/vrroom:present); anything but true is
+            // false, so an older token (without it) admits a peer who may not present.
             Object.assign(result, {sub: claims.sub, room: claims.room, name: claims.name, kind: claims.kind,
-                max: claims.max});
+                max: claims.max, present: claims.present === true});
         } else if (purpose === 'test') {
             if (typeof claims.nonce !== 'string' || !NONCE.test(claims.nonce)) {
                 return fail(UNAUTHORISED, 'claims');

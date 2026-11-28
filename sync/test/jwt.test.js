@@ -139,3 +139,13 @@ test('test purpose: nonce required, lifetime at most 60 s, join tokens refused',
 test('an unknown purpose option is refused even when the claim matches', () => {
     assert.equal(verify(makeToken({vrroom: 'observe'}, {now: NOW}), SECRET, {purpose: 'observe', issuers: [ISSUER], now: NOW}).code, 4401);
 });
+
+test('present is true only when the token says true; an older token without it is not refused', () => {
+    assert.equal(verify(makeToken({present: true}, {now: NOW}), SECRET, JOIN).claims.present, true);
+    assert.equal(verify(makeToken({}, {now: NOW}), SECRET, JOIN).claims.present, false);
+    for (const value of ['true', 1, {}, null]) {
+        const result = verify(makeToken({present: value}, {now: NOW}), SECRET, JOIN);
+        assert.equal(result.ok, true, JSON.stringify(value));
+        assert.equal(result.claims.present, false, JSON.stringify(value));
+    }
+});

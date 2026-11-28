@@ -111,7 +111,7 @@ export class Rooms {
      * @returns {Object}
      */
     static peerView(peer) {
-        return {sub: peer.sub, name: peer.name, kind: peer.kind};
+        return {sub: peer.sub, name: peer.name, kind: peer.kind, present: peer.present === true};
     }
 
     /**
@@ -152,7 +152,7 @@ export class Rooms {
      * Admit a session whose hello token has been verified.
      *
      * @param {Object} session
-     * @param {Object} claims Verified join claims ({iss, sub, room, name, kind, max, exp}).
+     * @param {Object} claims Verified join claims ({iss, sub, room, name, kind, max, exp, present}).
      * @param {number} now ms
      * @returns {{ok: true}|{ok: false, code: number}} code 4503 (room full) or 4504 (server full).
      */
@@ -169,6 +169,10 @@ export class Rooms {
             const old = peer.session;
             peer.session = session;
             peer.awayUntil = 0;
+            // The newer token decides whether this person may present; the others hear of a change.
+            const present = claims.present === true;
+            const changed = peer.present !== present;
+            peer.present = present;
             // A new connection starts without ops: it asks for a replay first.
             peer.live = false;
             peer.replay = null;
@@ -178,6 +182,9 @@ export class Rooms {
                 old.kick(CLOSE.REPLACED);
             }
             this.sendWelcome(room, peer, claims.exp);
+            if (changed) {
+                this.broadcast(room, Protocol.join(peer), peer.sub);
+            }
             return {ok: true};
         }
 
@@ -223,6 +230,7 @@ export class Rooms {
             sub: claims.sub,
             name: claims.name,
             kind: claims.kind,
+            present: claims.present === true,
             session,
             awayUntil: 0,
             pose: null,

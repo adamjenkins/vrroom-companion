@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+- **Who may present, from Moodle.** A join token may carry `present: true` (Moodle signs it for people with the
+  "Present in live rooms" capability). `vrroom-sync` passes it on with that person in `welcome` and `join`, and
+  announces a change when a newer token for the same person differs. Browsers take a floor, a questions switch,
+  slides and exhibits only from such people. Anything but `true`, or no claim (older tokens), means not a presenter.
 - **Dancing in live rooms.** `vrroom-sync` passes on the move someone is dancing (the state key `dn`, feature `dance1`:
   the move's name, when it started and a counter), so everyone sees the same moment of it.
 - **Raised hands in live rooms.** `vrroom-sync` passes on a raised hand (`hd`) and a presenter's floor and questions
-  record (`qa`, feature `floor1`). Browsers take a floor or a "questions closed" only from a presenter, which the
-  companion's peers do not yet identify, so through the companion hands go up but nobody can be given the floor yet.
+  record (`qa`, feature `floor1`). Browsers take a floor or a "questions closed" only from a presenter (see "Who may
+  present, from Moodle").
 - **Exhibits in live rooms.** `vrroom-sync` passes on the state of the exhibits a presenter changes (the state key `ex`,
   feature `exhibit1`: their time, layers, the part pointed at, the cutting plane, how far apart and what is seen
   through), so everyone sees the same moment of the same

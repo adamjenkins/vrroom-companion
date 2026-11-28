@@ -242,3 +242,16 @@ test('a grace of 0 removes an away peer at once', () => {
     rooms.away(b.session.room, b.session.peer, T0);
     assert.deepEqual(a.session.of('leave'), [{t: 'leave', p: peerId(2), r: 'timeout'}]);
 });
+
+test('a presenter (present in the token) is announced as such; nobody else is', () => {
+    const rooms = makeRooms();
+    const t = admit(rooms, 1, {kind: 'preview', present: true});
+    assert.equal(t.session.of('welcome')[0].self.present, true);
+    const s = admit(rooms, 2);
+    assert.deepEqual(s.session.of('welcome')[0].peers, [{p: peerId(1), name: 'Person 1', kind: 'preview', present: true,
+        s: null}]);
+    assert.deepEqual(t.session.of('join'), [{t: 'join', peer: {p: peerId(2), name: 'Person 2', kind: 'attempt'}}]);
+    // A newer token without it (the capability taken away) takes over: the others hear the change.
+    admit(rooms, 1, {kind: 'preview'});
+    assert.deepEqual(s.session.of('join').slice(-1), [{t: 'join', peer: {p: peerId(1), name: 'Person 1', kind: 'preview'}}]);
+});
