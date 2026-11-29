@@ -101,7 +101,7 @@ export const MAX_MARKER = 19;
 /** A placed exhibit's id (scene_validator ID_PATTERN). */
 const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** @var {RegExp} A dance move's name (live/avatarmotion MOVES keys). */
+/** @var {RegExp} A dance move's name (live/avatarmotion-lazy MOVES keys). */
 const MOVE_NAME = /^[a-z][a-z0-9]{0,23}$/;
 
 /** A screen slot's name (environment_registry SLOT_NAME_PATTERN). */
