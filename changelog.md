@@ -12,6 +12,19 @@ All notable changes to this stack are documented here. The format follows
   challenge). Tests: `test/seats.test.js`.
 - Feature `slides1`: the state key `sl` ({s: screen slot name, p: page 1..1000, `MAX_PAGE`}) is relayed. Tests:
   `test/slides.test.js`.
+- Feature `actors1`: the pose key `a` (the room's shared actors from the browser that drives them, at most
+  `MAX_ACTORS` = 12, keys of 1-24 characters) is relayed; a pose too large for its limit drops actors from the end.
+  Tests: `test/actors.test.js`.
+- Feature `exhibit1`: the state key `ex` (at most 3 exhibit records; a record's `v` carries a simulation's start,
+  accumulators and values, at most 12 numbers); a state too large drops its oldest records. Tests:
+  `test/exhibit.test.js`.
+- Feature `floor1`: the state keys `hd` (a raised hand) and `qa` (a presenter's floor and questions record).
+- Feature `dance1`: the state key `dn` (`{m: move, s: start ms, n}`).
+- Feature `goal1`: the state key `wg` (`{x, z}`, the floor point a person walks to).
+- The join token's `present` claim (true only) is taken from a verified token, kept on the peer and sent with it in
+  `welcome` and `join` (only when true); a takeover whose newer token differs announces the change. Tests:
+  `test/jwt.test.js`, `test/rooms.test.js`.
+- `src/codec.js` is kept identical to mod_vrroom's `live/codec.js` (header line 1 names the features).
 
 ## [0.2.0] - 2026-11-27
 
