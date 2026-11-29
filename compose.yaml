@@ -21,7 +21,7 @@ services:
     build:
       context: ./sync
       dockerfile: Containerfile
-    image: localhost/vrroom-sync:0.2.0
+    image: localhost/vrroom-sync:0.2.1
     network_mode: host
     env_file: .env
     read_only: true
