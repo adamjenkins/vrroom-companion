@@ -349,60 +349,81 @@ const checkActors = (list) => {
  * @returns {Object|null}
  */
 const buildState = (message) => {
-    if (!isObject(message) || message.t !== 's') {
-        return null;
-    }
-    if (STATE_MODES.indexOf(message.m) === -1 || MIC_STATES.indexOf(message.mic) === -1) {
-        return null;
-    }
-    if (message.sc !== '' && !isSceneId(message.sc)) {
-        return null;
-    }
-    if (message.cam !== undefined && typeof message.cam !== 'boolean') {
+    if (!stateHeadOk(message)) {
         return null;
     }
     const built = {t: 's', m: message.m, sc: message.sc, mic: message.mic};
     if (message.cam === true) {
         built.cam = true;
     }
-    const sl = message.sl;
-    if (isObject(sl) && typeof sl.s === 'string' && SCREEN_PATTERN.test(sl.s) && Number.isInteger(sl.p)
-            && sl.p >= 1 && sl.p <= MAX_PAGE) {
-        built.sl = {s: sl.s, p: sl.p};
-    }
-    const ex = buildExhibits(message.ex);
-    if (ex) {
-        built.ex = ex;
-    }
-    // Raised hands ("floor1"): hd while this person's hand is up; qa from a presenter: who has the floor (f, '' for
-    // nobody), whether questions are closed (q), a change counter (n) and a hand the presenter lowered (lo, optional).
-    // Receivers take qa only from presenters.
-    if (message.hd === true) {
-        built.hd = true;
-    }
-    const qa = message.qa;
-    if (isObject(qa) && typeof qa.f === 'string' && (qa.f === '' || EXHIBIT_ID.test(qa.f)) && (qa.q === 0 || qa.q === 1)
-            && intWithin(qa.n, 0, 2147483647)) {
-        built.qa = {f: qa.f, q: qa.q, n: qa.n};
-        if (typeof qa.lo === 'string' && EXHIBIT_ID.test(qa.lo)) {
-            built.qa.lo = qa.lo;
+    // Raised hands ("floor1"): hd while this person's hand is up. Keys in the order they have always been sent.
+    const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
+        qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg)};
+    Object.keys(optional).forEach((key) => {
+        if (optional[key]) {
+            built[key] = optional[key];
         }
-    }
-    // A dance ("dance1"): the move's name (m, the receiver plays only a move it knows), when it started on the sender's
-    // clock (s, ms) and a counter (n), so the same move twice is two dances.
-    const dn = message.dn;
-    if (isObject(dn) && typeof dn.m === 'string' && MOVE_NAME.test(dn.m) && Number.isFinite(dn.s) && dn.s > 0
-            && dn.s < 1e14 && intWithin(dn.n, 0, 2147483647)) {
-        built.dn = {m: dn.m, s: Math.round(dn.s), n: dn.n};
-    }
-    // A walk goal ("goal1"): the floor point [x, z] (m) this person is walking to, so others do not choose the same
-    // standing place.
-    const wg = message.wg;
-    if (isObject(wg) && Number.isFinite(wg.x) && Number.isFinite(wg.z) && Math.abs(wg.x) <= 10000 && Math.abs(wg.z) <= 10000) {
-        built.wg = {x: Math.round(wg.x * 100) / 100, z: Math.round(wg.z * 100) / 100};
-    }
+    });
     return built;
 };
+
+/**
+ * Whether a state message's type, mode, microphone, scene and camera are valid.
+ *
+ * @param {*} message
+ * @returns {boolean}
+ */
+const stateHeadOk = (message) => isObject(message) && message.t === 's' && STATE_MODES.indexOf(message.m) !== -1
+    && MIC_STATES.indexOf(message.mic) !== -1 && (message.sc === '' || isSceneId(message.sc))
+    && (message.cam === undefined || typeof message.cam === 'boolean');
+
+/**
+ * A state's slide ("slides1"): the screen slot and the page, or null.
+ *
+ * @param {*} sl
+ * @returns {Object|null}
+ */
+const stateSlide = (sl) => (isObject(sl) && typeof sl.s === 'string' && SCREEN_PATTERN.test(sl.s)
+    && Number.isInteger(sl.p) && sl.p >= 1 && sl.p <= MAX_PAGE ? {s: sl.s, p: sl.p} : null);
+
+/**
+ * A presenter's floor record ("floor1"), or null: who has the floor (f, '' for nobody), whether questions are closed
+ * (q), a change counter (n) and a hand the presenter lowered (lo, optional). Receivers take it only from presenters.
+ *
+ * @param {*} qa
+ * @returns {Object|null}
+ */
+const stateFloor = (qa) => {
+    if (!isObject(qa) || typeof qa.f !== 'string' || (qa.f !== '' && !EXHIBIT_ID.test(qa.f)) || (qa.q !== 0 && qa.q !== 1)
+            || !intWithin(qa.n, 0, 2147483647)) {
+        return null;
+    }
+    const floor = {f: qa.f, q: qa.q, n: qa.n};
+    if (typeof qa.lo === 'string' && EXHIBIT_ID.test(qa.lo)) {
+        floor.lo = qa.lo;
+    }
+    return floor;
+};
+
+/**
+ * A dance ("dance1"), or null: the move's name (m, the receiver plays only a move it knows), when it started on the
+ * sender's clock (s, ms) and a counter (n), so the same move twice is two dances.
+ *
+ * @param {*} dn
+ * @returns {Object|null}
+ */
+const stateDance = (dn) => (isObject(dn) && typeof dn.m === 'string' && MOVE_NAME.test(dn.m) && Number.isFinite(dn.s)
+    && dn.s > 0 && dn.s < 1e14 && intWithin(dn.n, 0, 2147483647) ? {m: dn.m, s: Math.round(dn.s), n: dn.n} : null);
+
+/**
+ * A walk goal ("goal1"), or null: the floor point [x, z] (m) this person is walking to, so others do not choose the
+ * same standing place.
+ *
+ * @param {*} wg
+ * @returns {Object|null}
+ */
+const stateGoal = (wg) => (isObject(wg) && Number.isFinite(wg.x) && Number.isFinite(wg.z) && Math.abs(wg.x) <= 10000
+    && Math.abs(wg.z) <= 10000 ? {x: Math.round(wg.x * 100) / 100, z: Math.round(wg.z * 100) / 100} : null);
 
 /**
  * Check the exhibit records of a state ("exhibit1"): keep the valid ones, rounded.
@@ -456,13 +477,22 @@ const exhibitRecord = (r) => {
     }
     // A simulation's start, accumulators and parameter values (slice 7): at most MAX_SIM numbers, each finite.
     if (r.v !== undefined) {
-        if (!Array.isArray(r.v) || r.v.length < 1 || r.v.length > MAX_SIM || !r.v.every((n) => isNumber(n) && Math.abs(n) <= 1e9)) {
+        if (!exhibitSimOk(r.v)) {
             return null;
         }
         record.v = r.v.map((n) => Math.round(n * 1000) / 1000);
     }
     return record;
 };
+
+/**
+ * Whether an exhibit record's simulation values (v) are valid: 1 to MAX_SIM finite numbers within 1e9.
+ *
+ * @param {*} v
+ * @returns {boolean}
+ */
+const exhibitSimOk = (v) => Array.isArray(v) && v.length >= 1 && v.length <= MAX_SIM
+    && v.every((n) => isNumber(n) && Math.abs(n) <= 1e9);
 
 /**
  * Whether an exhibit record's clock [phase, rate, t0] is valid.
