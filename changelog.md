@@ -14,6 +14,8 @@ All notable changes to this stack are documented here. The format follows
   `rooms.relayWorld()` broadcasts without touching the peer's stored state, so a late joiner's `welcome` carries the
   last plain state, and no `stateChanged` hook runs. A world message that fails the codec counts as malformed like
   any state. `FEATURES` gains `'world1'` (welcome, health, admin challenge). Tests: `test/world.test.js`.
+- The codec copy is re-synced: the `fill` intent is gone (an honest browser never sent it); holds and shared state
+  may come in parts (`pt`).
 
 ### Changed
 

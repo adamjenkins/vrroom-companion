@@ -52,13 +52,15 @@
  *       too slow): the others pass it over at once][, pt: [part, parts] (0 <= part < parts <= MAX_WORLD_PARTS)]
  *       [, b: bodies [[k, x, y, z, qx, qy, qz, qw, sl]]: k a body key (BODY_KEY: a thing's id, '#' and the copy's
  *       number for a set), positions |v| <= 1000 with 3 decimals, a quaternion normalised with 4 decimals, sl 1 when
- *       it sleeps, else 0; at most MAX_WORLD_LIST][, h: holds [[k, holder peer id]] (the whole list)]
+ *       it sleeps, else 0; at most MAX_WORLD_LIST][, h: holds [[k, holder peer id]] (the whole list; a list too long
+ *       for one message is sent in parts, each with pt, and taken when the last part arrives)]
  *       [, s: shared state {key: value} (WORLD_KEY keys, values true/false, integers |v| <= 1e9, or text of at most
- *       64 characters; at most MAX_WORLD_STATE)][, c: characters [[k, yaw (integer degrees -180..180), face (the peer id
+ *       64 characters; at most MAX_WORLD_STATE; in parts with pt like h)]
+ *       [, c: characters [[k, yaw (integer degrees -180..180), face (the peer id
  *       it looks at, '' nobody), gesture ('' none, else a word)]]]
  *       [, i: intents [[verb, ...]]: ['grab', k], ['drop', k, vx, vy, vz] (|v| <= 50 m/s, 2 decimals),
  *       ['put', k, x, y, z, qx, qy, qz, qw] (put down there), ['hold', k, x, y, z, qx, qy, qz, qw],
- *       ['fill', k], ['pour', k], ['talk', k, 1|0], ['set', key, value], ['reset']; at most MAX_WORLD_LIST].
+ *       ['pour', k], ['talk', k, 1|0], ['set', key, value], ['reset']; at most MAX_WORLD_LIST].
  *       Bad entries are left out, and so is a list with none left. At most 1800 bytes (LIMITS.world), so that it fits
  *       a companion's state frame (2048 characters); a larger snapshot is sent in parts. Sent only where the
  *       transport has "world1": an older companion counts it as malformed.
@@ -132,7 +134,7 @@ export const WORLD_KEY = /^[a-z]{1,12}:[A-Za-z0-9_#-]{1,70}$/;
 const PEER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** A character's gesture. */
-const GESTURE_WORD = /^[a-z][a-z0-9_-]{0,23}$/;
+export const GESTURE_WORD = /^[a-z][a-z0-9_-]{0,23}$/;
 
 /** A placed exhibit's id (scene_validator ID_PATTERN). */
 const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -609,7 +611,7 @@ const worldIntent = (i) => {
         return null;
     }
     const k = i[1];
-    if ((verb === 'grab' || verb === 'fill' || verb === 'pour') && i.length === 2) {
+    if ((verb === 'grab' || verb === 'pour') && i.length === 2) {
         return [verb, k];
     }
     if (verb === 'talk' && i.length === 3 && (i[2] === 0 || i[2] === 1)) {
