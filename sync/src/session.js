@@ -283,10 +283,8 @@ export class Session {
                 this.onPose(frame.d, now);
                 return;
             case 'state':
-                if (!this.limits.state.take(now)) {
-                    return;
-                }
-                this.onState(frame.d, frame.to);
+                // The bucket (state or world) depends on the decoded message: onState takes from it.
+                this.onState(frame.d, frame.to, now);
                 return;
             case 'ping':
                 this.malformed = 0;
@@ -393,12 +391,15 @@ export class Session {
     }
 
     /**
-     * state: validate, then relay to everyone (stored) or to one peer (not stored).
+     * state: validate, take from the state bucket (4/s) or, for a world message ("world1", t 'w'), from the world
+     * bucket (30/s); then relay to one peer (not stored), a world message to everyone else (not stored), or a plain
+     * state to everyone else (stored for late joiners). A frame over its bucket is dropped silently.
      *
      * @param {string} data
      * @param {string|undefined} to
+     * @param {number} now ms
      */
-    onState(data, to) {
+    onState(data, to, now) {
         if (!this.joined) {
             return;
         }
@@ -408,9 +409,15 @@ export class Session {
             this.onMalformed();
             return;
         }
+        const world = message.t === 'w';
+        if (!(world ? this.limits.world : this.limits.state).take(now)) {
+            return;
+        }
         this.malformed = 0;
         if (to) {
             this.rooms.sendStateTo(this.room, this.peer, to, clean);
+        } else if (world) {
+            this.rooms.relayWorld(this.room, this.peer, clean);
         } else {
             this.rooms.setState(this.room, this.peer, clean);
         }

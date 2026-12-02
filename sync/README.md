@@ -69,7 +69,7 @@ Server to client:
   the next pose tick, so a long replay never makes the session a slow consumer (4008). When ops it
   still had to send are dropped from the ring meanwhile, it ends with `gap`.
 - **Rate limits:** op frames take from their own bucket (60/s, burst 120), not from the all-frames
-  bucket (40/s), so sculpting does not starve poses and states. Dropped ops count towards the abuse
+  bucket (80/s), so sculpting does not starve poses and states. Dropped ops count towards the abuse
   limit (400 drops within 10 s close the session with 4429).
 - The ring lives in memory only, like everything else; it is gone when the room is empty.
 
@@ -91,6 +91,22 @@ Hands `l` and `r` are in a grip-space frame (-Z along the index finger, +Y out o
 Their length never changes: a relay that does not know `g` drops it and keeps relaying the pose, and a
 browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` answer list
 `features: ["hands1"]` so that browsers and Moodle can tell whether gestures are relayed.
+
+## Shared worlds (feature `world1`)
+
+A `state` frame may carry a world message instead of a state: `d` holds `{t: 'w', sc, n, f?, pt?, b?, h?, s?, c?,
+i?}` (`src/codec.js`: the scene, the sender's counter, a full-snapshot flag, the part of a snapshot sent in parts, and
+the shared bodies, holds, shared state, characters and intents), at most 1800 bytes (plain states stay at 512 bytes).
+The relay checks and rebuilds it with the codec like any state, then:
+
+- relays it at once to everyone else in the room, or only to `to` when the frame names a peer;
+- **never stores it**: the sender's stored state, sent to late joiners in `welcome`, stays its last plain state, and
+  the extensions' `stateChanged` hook does not run;
+- takes it from its own rate bucket, 30 per second (burst 60), not the 4-per-second state bucket. The all-frames
+  bucket is 80 per second (burst 160), so poses (20/s) and world messages fit together.
+
+A world message the codec refuses (also one over 1800 bytes) counts as a malformed frame. Which scene a message
+belongs to (`sc`) is the browsers' business; the relay does not read it.
 
 ## Diagnostics
 

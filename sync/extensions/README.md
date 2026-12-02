@@ -62,7 +62,7 @@ Every view is a frozen plain object (nested objects are frozen too).
 | `roomOpened` | the first peer is admitted to a room | `{room}` |
 | `peerJoined` | a new peer is admitted (not for a reconnect within the away grace, not for a second tab taking over) | `{room, peer}` |
 | `peerLeft` | a peer is removed | `{room, peer, reason}` — `reason` is `left`, `timeout`, `replaced`, `expired` or `removed` |
-| `stateChanged` | a peer broadcasts a state | `{room, peer, state}` — `state` is the Phase 3 codec string (re-encoded by `vrroom-sync`) |
+| `stateChanged` | a peer broadcasts a plain state (not a world message, `world1`) | `{room, peer, state}` — `state` is the Phase 3 codec string (re-encoded by `vrroom-sync`) |
 | `roomClosed` | the last peer of a room is removed | `{room}` |
 
 - `room` = `{iss, room, size, max}`: the issuing Moodle site (its wwwroot), the opaque room id

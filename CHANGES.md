@@ -1,5 +1,16 @@
 # Changes
 
+## Unreleased
+
+For mod_vrroom 0.2.6.
+
+- **Shared worlds in live rooms.** `vrroom-sync` passes on world messages (feature `world1`): the things people pick
+  up, throw and put down, who holds what, switches and doors, and the room's characters, sent by the browser that
+  runs the scene up to about 20 times a second. They are passed on to everyone else in the room at once but not kept,
+  so someone who arrives later gets each person's last ordinary state and then the world from the browser running
+  it. With an older relay, browsers send no world messages: each visitor's room works on its own and says it is not
+  shared. Update the relay to share worlds.
+
 ## 0.2.1 (2026-11-29)
 
 For mod_vrroom 0.2.1 and vrroomruntime_companion 0.2.1 (image `localhost/vrroom-sync:0.2.1`). Not yet tried with

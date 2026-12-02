@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-11-29, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1 and goal1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-02, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1 and world1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -47,6 +47,21 @@
  *       (|p| <= 40, 3 decimals; null or absent: not cut), a: how far apart it is exploded (0..1, 3 decimals),
  *       x: the layers seen through (a bit mask 0..255)}; a bad record is left out, and so is ex with none left.
  *       At most 512 bytes.
+ * world (on the state channel, "world1", 0.2.6) {t: 'w', sc: scene id, n: the sender's counter (0..2^31-1)
+ *       [, f: 1 a full snapshot][, aw: 1 the sender stops driving now (its tab is hidden, its headset off or its frames
+ *       too slow): the others pass it over at once][, pt: [part, parts] (0 <= part < parts <= MAX_WORLD_PARTS)]
+ *       [, b: bodies [[k, x, y, z, qx, qy, qz, qw, sl]]: k a body key (BODY_KEY: a thing's id, '#' and the copy's
+ *       number for a set), positions |v| <= 1000 with 3 decimals, a quaternion normalised with 4 decimals, sl 1 when
+ *       it sleeps, else 0; at most MAX_WORLD_LIST][, h: holds [[k, holder peer id]] (the whole list)]
+ *       [, s: shared state {key: value} (WORLD_KEY keys, values true/false, integers |v| <= 1e9, or text of at most
+ *       64 characters; at most MAX_WORLD_STATE)][, c: characters [[k, yaw (integer degrees -180..180), face (the peer id
+ *       it looks at, '' nobody), gesture ('' none, else a word)]]]
+ *       [, i: intents [[verb, ...]]: ['grab', k], ['drop', k, vx, vy, vz] (|v| <= 50 m/s, 2 decimals),
+ *       ['put', k, x, y, z, qx, qy, qz, qw] (put down there), ['hold', k, x, y, z, qx, qy, qz, qw],
+ *       ['fill', k], ['pour', k], ['talk', k, 1|0], ['set', key, value], ['reset']; at most MAX_WORLD_LIST].
+ *       Bad entries are left out, and so is a list with none left. At most 1800 bytes (LIMITS.world), so that it fits
+ *       a companion's state frame (2048 characters); a larger snapshot is sent in parts. Sent only where the
+ *       transport has "world1": an older companion counts it as malformed.
  *
  * Anything else encodes and decodes to null. Messages come from other people's browsers: decode
  * rebuilds every message from known keys only.
@@ -59,7 +74,7 @@
  */
 
 /** Size limits in bytes and the coordinate bound in metres. */
-export const LIMITS = Object.freeze({pose: 1024, state: 512, maxcoord: 1000});
+export const LIMITS = Object.freeze({pose: 1024, state: 512, world: 1800, maxcoord: 1000});
 
 /** Largest sequence number. */
 const MAX_SEQ = 2147483647;
@@ -97,6 +112,27 @@ export const MAX_SIM = 12;
 /** Largest part index and marker index of an exhibit record (package_reader MAX_PARTS, MAX_MARKERS). */
 export const MAX_PART = 63;
 export const MAX_MARKER = 19;
+
+/** Most entries in one list of a world message (bodies, holds, characters, intents). */
+export const MAX_WORLD_LIST = 64;
+
+/** Most shared state keys in one world message. */
+export const MAX_WORLD_STATE = 64;
+
+/** Most parts of one world snapshot. */
+export const MAX_WORLD_PARTS = 999;
+
+/** A body's key in a world message: a thing's id (scene_validator ID_PATTERN), and '#' and a set copy's number. */
+export const BODY_KEY = /^[A-Za-z0-9_-]{1,64}(#[0-9]{1,5})?$/;
+
+/** A shared state key: a kind, a colon and an id ('plate:tub', 'door:gate', 'obj:fill-the-tub'). */
+export const WORLD_KEY = /^[a-z]{1,12}:[A-Za-z0-9_#-]{1,70}$/;
+
+/** A peer id (the mesh's and the companion's: as a presenter's floor record names one). */
+const PEER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A character's gesture. */
+const GESTURE_WORD = /^[a-z][a-z0-9_-]{0,23}$/;
 
 /** A placed exhibit's id (scene_validator ID_PATTERN). */
 const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -514,6 +550,170 @@ const exhibitLookOk = (r) => (r.p === undefined || r.p === null || (isNumber(r.p
     && (r.x === undefined || intWithin(r.x, 0, 255));
 
 /**
+ * A world message's body record [k, x, y, z, qx, qy, qz, qw, sl], rounded, or null.
+ *
+ * @param {*} b
+ * @returns {Array|null}
+ */
+const worldBody = (b) => {
+    if (!Array.isArray(b) || b.length !== 9 || typeof b[0] !== 'string' || !BODY_KEY.test(b[0])) {
+        return null;
+    }
+    const pose = vectorOk(b.slice(1, 8));
+    if (!pose || (b[8] !== 0 && b[8] !== 1)) {
+        return null;
+    }
+    return [b[0]].concat(pose, [b[8]]);
+};
+
+/**
+ * A position and a rotation [x, y, z, qx, qy, qz, qw] within bounds, rounded and normalised, or null.
+ *
+ * @param {*} v
+ * @returns {number[]|null}
+ */
+const vectorOk = (v) => {
+    if (!Array.isArray(v) || v.length !== 7 || !v.every(isNumber)) {
+        return null;
+    }
+    if (v.slice(0, 3).some((c) => Math.abs(c) > LIMITS.maxcoord) || v.slice(3).some((c) => Math.abs(c) > MAX_QUAT)) {
+        return null;
+    }
+    const q = normaliseQuat(v.slice(3));
+    if (!q) {
+        return null;
+    }
+    return v.slice(0, 3).map((c) => round(c, 1000)).concat(q.map((c) => round(c, 10000)));
+};
+
+/**
+ * A world intent, rebuilt, or null.
+ *
+ * @param {*} i
+ * @returns {Array|null}
+ */
+const worldIntent = (i) => {
+    if (!Array.isArray(i) || typeof i[0] !== 'string') {
+        return null;
+    }
+    const verb = i[0];
+    if (verb === 'reset') {
+        return i.length === 1 ? ['reset'] : null;
+    }
+    if (verb === 'set') {
+        const value = worldValue(i[2]);
+        return i.length === 3 && typeof i[1] === 'string' && WORLD_KEY.test(i[1]) && value !== null
+            ? ['set', i[1], value] : null;
+    }
+    if (typeof i[1] !== 'string' || !BODY_KEY.test(i[1])) {
+        return null;
+    }
+    const k = i[1];
+    if ((verb === 'grab' || verb === 'fill' || verb === 'pour') && i.length === 2) {
+        return [verb, k];
+    }
+    if (verb === 'talk' && i.length === 3 && (i[2] === 0 || i[2] === 1)) {
+        return [verb, k, i[2]];
+    }
+    if (verb === 'drop' && i.length === 5 && i.slice(2).every((c) => isNumber(c) && Math.abs(c) <= 50)) {
+        return [verb, k].concat(i.slice(2).map((c) => round(c, 100)));
+    }
+    if ((verb === 'hold' || verb === 'put') && i.length === 9) {
+        const pose = vectorOk(i.slice(2));
+        return pose ? [verb, k].concat(pose) : null;
+    }
+    return null;
+};
+
+/**
+ * A shared state value: true, false, an integer |v| <= 1e9 or text of at most 64 characters; else null.
+ *
+ * @param {*} v
+ * @returns {boolean|number|string|null}
+ */
+const worldValue = (v) => {
+    if (typeof v === 'boolean' || (Number.isInteger(v) && Math.abs(v) <= 1e9)) {
+        return v;
+    }
+    return typeof v === 'string' && v.length <= 64 ? v : null;
+};
+
+/**
+ * A list of a world message, each entry rebuilt by a function; null when none is left.
+ *
+ * @param {*} list
+ * @param {Function} check
+ * @returns {Array|null}
+ */
+const worldList = (list, check) => {
+    if (!Array.isArray(list)) {
+        return null;
+    }
+    const kept = list.slice(0, MAX_WORLD_LIST).map(check).filter((e) => e !== null);
+    return kept.length ? kept : null;
+};
+
+/**
+ * A world message's shared state, or null.
+ *
+ * @param {*} s
+ * @returns {Object|null}
+ */
+const worldState = (s) => {
+    if (!isObject(s)) {
+        return null;
+    }
+    const out = {};
+    Object.keys(s).slice(0, MAX_WORLD_STATE).forEach((key) => {
+        const value = WORLD_KEY.test(key) ? worldValue(s[key]) : null;
+        if (value !== null) {
+            out[key] = value;
+        }
+    });
+    return Object.keys(out).length ? out : null;
+};
+
+/**
+ * Rebuild a world message ("world1") from its known keys, or null.
+ *
+ * @param {*} message
+ * @returns {Object|null}
+ */
+const buildWorld = (message) => {
+    if (!isObject(message) || message.t !== 'w' || !isSceneId(message.sc) || !intWithin(message.n, 0, MAX_SEQ)) {
+        return null;
+    }
+    const built = {t: 'w', sc: message.sc, n: message.n};
+    if (message.f === 1) {
+        built.f = 1;
+    }
+    if (message.aw === 1) {
+        built.aw = 1;
+    }
+    const pt = message.pt;
+    if (Array.isArray(pt) && pt.length === 2 && intWithin(pt[1], 1, MAX_WORLD_PARTS) && intWithin(pt[0], 0, pt[1] - 1)) {
+        built.pt = [pt[0], pt[1]];
+    }
+    const holdOk = (h) => (Array.isArray(h) && h.length === 2 && typeof h[0] === 'string' && BODY_KEY.test(h[0])
+        && typeof h[1] === 'string' && PEER_ID.test(h[1]) ? [h[0], h[1]] : null);
+    const characterOk = (c) => (Array.isArray(c) && c.length === 4 && typeof c[0] === 'string' && BODY_KEY.test(c[0])
+        && intWithin(c[1], -180, 180) && typeof c[2] === 'string' && (c[2] === '' || PEER_ID.test(c[2]))
+        && typeof c[3] === 'string' && (c[3] === '' || GESTURE_WORD.test(c[3])) ? [c[0], c[1], c[2], c[3]] : null);
+    const optional = {b: worldList(message.b, worldBody), s: worldState(message.s), c: worldList(message.c, characterOk),
+        i: worldList(message.i, worldIntent)};
+    Object.keys(optional).forEach((key) => {
+        if (optional[key]) {
+            built[key] = optional[key];
+        }
+    });
+    // Holds are the whole list: an empty list says nobody holds anything.
+    if (Array.isArray(message.h)) {
+        built.h = message.h.slice(0, MAX_WORLD_LIST).map(holdOk).filter((h) => h !== null);
+    }
+    return built;
+};
+
+/**
  * Encode a message for a channel.
  *
  * @param {string} channel 'pose' or 'state'.
@@ -530,7 +730,7 @@ export const encode = (channel, message) => {
             built.r = roundPose(built.r);
         }
     } else if (channel === 'state') {
-        built = buildState(message);
+        built = isObject(message) && message.t === 'w' ? buildWorld(message) : buildState(message);
     }
     if (!built) {
         return null;
@@ -551,7 +751,8 @@ export const encode = (channel, message) => {
             text = JSON.stringify(built);
         }
     }
-    return byteLength(text) <= LIMITS[channel] ? text : null;
+    const limit = built.t === 'w' ? LIMITS.world : LIMITS[channel];
+    return byteLength(text) <= limit ? text : null;
 };
 
 /**
@@ -566,7 +767,9 @@ export const decode = (channel, data) => {
     if (channel !== 'pose' && channel !== 'state') {
         return null;
     }
-    if (typeof data !== 'string' || data.length > LIMITS[channel] || byteLength(data) > LIMITS[channel]) {
+    // A world message ("world1") on the state channel may be longer than a state.
+    const most = channel === 'state' ? LIMITS.world : LIMITS[channel];
+    if (typeof data !== 'string' || data.length > most || byteLength(data) > most) {
         return null;
     }
     let parsed;
@@ -575,5 +778,11 @@ export const decode = (channel, data) => {
     } catch (e) {
         return null;
     }
-    return channel === 'pose' ? buildPose(parsed) : buildState(parsed);
+    if (channel === 'pose') {
+        return buildPose(parsed);
+    }
+    if (isObject(parsed) && parsed.t === 'w') {
+        return buildWorld(parsed);
+    }
+    return byteLength(data) <= LIMITS.state ? buildState(parsed) : null;
 };

@@ -3,6 +3,25 @@
 All notable changes to this stack are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Feature `world1` (for mod_vrroom 0.2.6): a `state` frame may carry a world message `{t: 'w', sc, n, f?, aw?, pt?, b?,
+  h?, s?, c?, i?}` (the shared bodies, holds, shared state, characters and intents of a scene), checked by `src/codec.js`
+  (copied from mod_vrroom's `live/codec.js`, 2026-12-02) and at most 1800 bytes (codec `LIMITS.world`; plain states
+  stay at 512). It is relayed at once to everyone else in the room, or only to `to` when given, and never stored:
+  `rooms.relayWorld()` broadcasts without touching the peer's stored state, so a late joiner's `welcome` carries the
+  last plain state, and no `stateChanged` hook runs. A world message that fails the codec counts as malformed like
+  any state. `FEATURES` gains `'world1'` (welcome, health, admin challenge). Tests: `test/world.test.js`.
+
+### Changed
+
+- Rate limits: a world message takes from a new `world` bucket (30 per second, burst 60) instead of the `state` bucket
+  (4 per second, burst 8, unchanged); the bucket is chosen after decoding, so a state frame is now decoded before its
+  bucket is taken. The all-frames bucket is raised from 40 per second (burst 80) to 80 per second (burst 160) so that
+  poses (20/s) and world messages (30/s) fit together.
+
 ## [0.2.1] - 2026-11-29
 
 ### Added

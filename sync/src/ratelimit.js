@@ -6,11 +6,19 @@
  * Per-session limits (build contract §6.6): rate per second and burst. Op frames of the sculpting
  * extension take from `op` instead of `all` (60 per second, burst 120); `replay` limits replay
  * requests, each of which may send up to the whole op ring.
+ *
+ * World messages ("world1": state frames whose decoded message has t 'w') take from `world` instead of
+ * `state`: a browser that drives a scene sends snapshots and changes at 10 Hz and a holder sends 'hold'
+ * intents at about 15 Hz, so up to about 20 a second, with bursts when a large snapshot goes out in parts
+ * (30 per second, burst 60). Every frame also takes from `all`, which was 40/s for poses (20/s) and states:
+ * it is 80/s, burst 160, so that poses at 20/s, world messages at 30/s, states, pings and auth all fit
+ * with room to spare.
  */
 export const LIMITS = Object.freeze({
-    all: Object.freeze({rate: 40, burst: 80}),
+    all: Object.freeze({rate: 80, burst: 160}),
     pose: Object.freeze({rate: 20, burst: 20}),
     state: Object.freeze({rate: 4, burst: 8}),
+    world: Object.freeze({rate: 30, burst: 60}),
     auth: Object.freeze({rate: 0.1, burst: 1}),
     ping: Object.freeze({rate: 1, burst: 2}),
     op: Object.freeze({rate: 60, burst: 120}),
@@ -79,7 +87,8 @@ export const createAbuseCounter = (limit = ABUSE_DROPS, windowms = ABUSE_WINDOW_
  * The set of per-session buckets.
  *
  * @param {number} now Current time in ms.
- * @returns {{all: Object, pose: Object, state: Object, auth: Object, ping: Object, op: Object, replay: Object}}
+ * @returns {{all: Object, pose: Object, state: Object, world: Object, auth: Object, ping: Object, op: Object,
+ *     replay: Object}}
  */
 export const createSessionLimits = (now) => {
     const buckets = {};

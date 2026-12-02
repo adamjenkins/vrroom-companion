@@ -327,6 +327,18 @@ export class Rooms {
     }
 
     /**
+     * Relay a world message ("world1") to the others of the room at once, without storing it: the peer's stored
+     * state (sent to late joiners in welcome) stays the last plain state, and no stateChanged hook runs.
+     *
+     * @param {Object} room
+     * @param {Object} peer Sender.
+     * @param {string} world Codec string of a world message.
+     */
+    relayWorld(room, peer, world) {
+        this.broadcast(room, Protocol.state(peer.sub, world), peer.sub);
+    }
+
+    /**
      * Relay a state to one peer of the same room (not stored).
      *
      * @param {Object} room

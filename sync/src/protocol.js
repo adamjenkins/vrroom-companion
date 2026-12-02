@@ -19,9 +19,13 @@ export const SERVER_VERSION = '0.2.1';
  * carry the seat key s; 'slides1': states may carry the slide key sl; 'actors1': poses may carry the shared actors
  * key a; 'exhibit1': states may carry the exhibits key ex (src/codec.js); 'floor1': states may carry a raised hand (hd)
  * and a presenter's floor and questions record (qa), which receivers take only from a presenter; 'dance1': states may
- * carry the move being danced (dn); 'goal1': states may carry the floor point someone walks to (wg).
+ * carry the move being danced (dn); 'goal1': states may carry the floor point someone walks to (wg); 'world1': a state
+ * frame may carry a world message instead ({t: 'w', sc, n, ...}, src/codec.js, at most 1800 bytes: the shared bodies,
+ * holds, shared state, characters and intents of a scene), which is relayed to the others (or to `to`) under its own
+ * rate limit and never stored as the sender's state, so a late joiner's welcome keeps the last plain state.
  */
-export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1']);
+export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
+    'world1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
@@ -29,7 +33,11 @@ export const MAX_FRAME = 4096;
 /** Largest token in hello/auth, in characters. */
 export const MAX_TOKEN = 3000;
 
-/** Largest codec string in pose/state frames, in characters. */
+/**
+ * Largest codec string in pose/state frames, in characters. A world message (codec LIMITS.world, 1800 bytes) fits; inside
+ * the frame JSON escaping at most doubles d (each '"' or '\\' becomes two characters; non-ASCII is sent as is), so a
+ * state frame stays below 2 * 1800 + 60 bytes, within MAX_FRAME.
+ */
 export const MAX_DATA = 2048;
 
 /** Largest app-level ping number. */
