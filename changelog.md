@@ -15,7 +15,9 @@ All notable changes to this stack are documented here. The format follows
   last plain state, and no `stateChanged` hook runs. A world message that fails the codec counts as malformed like
   any state. `FEATURES` gains `'world1'` (welcome, health, admin challenge). Tests: `test/world.test.js`.
 - The codec copy is re-synced: the `fill` intent is gone (an honest browser never sent it); holds and shared state
-  may come in parts (`pt`).
+  may come in parts (`pt`). Re-synced again (2026-12-02): only the description of `f` changed (it now marks the last
+  message of a full snapshot, alone or with its last bodies); what the codec accepts is unchanged. mod_vrroom's
+  browsers now send at most 20 world messages a second (2 a turn), under the `world` bucket's 30.
 
 ### Changed
 

@@ -48,8 +48,9 @@
  *       x: the layers seen through (a bit mask 0..255)}; a bad record is left out, and so is ex with none left.
  *       At most 512 bytes.
  * world (on the state channel, "world1", 0.2.6) {t: 'w', sc: scene id, n: the sender's counter (0..2^31-1)
- *       [, f: 1 a full snapshot][, aw: 1 the sender stops driving now (its tab is hidden, its headset off or its frames
- *       too slow): the others pass it over at once][, pt: [part, parts] (0 <= part < parts <= MAX_WORLD_PARTS)]
+ *       [, f: 1 the last message of a full snapshot (alone, or with its last bodies)][, aw: 1 the sender stops
+ *       driving now (its tab is hidden, its headset off or its frames too slow): the others pass it over at once]
+ *       [, pt: [part, parts] (0 <= part < parts <= MAX_WORLD_PARTS)]
  *       [, b: bodies [[k, x, y, z, qx, qy, qz, qw, sl]]: k a body key (BODY_KEY: a thing's id, '#' and the copy's
  *       number for a set), positions |v| <= 1000 with 3 decimals, a quaternion normalised with 4 decimals, sl 1 when
  *       it sleeps, else 0; at most MAX_WORLD_LIST][, h: holds [[k, holder peer id]] (the whole list; a list too long
