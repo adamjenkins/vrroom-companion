@@ -595,7 +595,7 @@ const vectorOk = (v) => {
  * @param {*} i
  * @returns {Array|null}
  */
-const worldIntent = (i) => {
+const worldIntent = (i) => { // eslint-disable-line complexity
     if (!Array.isArray(i) || typeof i[0] !== 'string') {
         return null;
     }
