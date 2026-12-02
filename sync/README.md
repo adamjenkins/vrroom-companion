@@ -90,12 +90,14 @@ of four is left out, and the pose still counts: a bad `g` never counts as a malf
 Hands `l` and `r` are in a grip-space frame (-Z along the index finger, +Y out of the back of the hand).
 Their length never changes: a relay that does not know `g` drops it and keeps relaying the pose, and a
 browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` answer list
-`features: ["hands1"]` so that browsers and Moodle can tell whether gestures are relayed.
+`features` (`hands1` among them) so that browsers and Moodle can tell whether gestures are relayed; the full list is
+`FEATURES` in `src/protocol.js`.
 
 ## Shared worlds (feature `world1`)
 
-A `state` frame may carry a world message instead of a state: `d` holds `{t: 'w', sc, n, f?, pt?, b?, h?, s?, c?,
-i?}` (`src/codec.js`: the scene, the sender's counter, a full-snapshot flag, the part of a snapshot sent in parts, and
+A `state` frame may carry a world message instead of a state: `d` holds `{t: 'w', sc, n, f?, aw?, pt?, b?, h?, s?, c?,
+i?}` (`src/codec.js`: the scene, the sender's counter, a full-snapshot flag, a "stops driving now" flag, the part of a
+snapshot sent in parts, and
 the shared bodies, holds, shared state, characters and intents), at most 1800 bytes (plain states stay at 512 bytes).
 The relay checks and rebuilds it with the codec like any state, then:
 
