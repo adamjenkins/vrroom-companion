@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-05, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1 and onetoone1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-05, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1 and group1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -49,7 +49,8 @@
  *       At most 512 bytes.
  *       The person menu (0.2.6) adds fl ("follow1": the peer id followed), nf ("follow1": at most MAX_UNFOLLOW peer
  *       ids told to stop following) and ot ("onetoone1": the one-to-one talk partner; a talk is where two name each
- *       other).
+ *       other); go ("group1": the id of the orb whose group talk this person is in; a group is everyone with the same
+ *       sc and go).
  * message (on the state channel, "message1", 0.2.6) {t: 'm', to: peer id, x: text (1..MAX_MESSAGE characters),
  *       n}: sent to that person only. At most 1400 bytes (LIMITS.message).
  * teacher's action (on the state channel, "moderate1", 0.2.6) {t: 'x', do: a MODERATE_ACTIONS key[, to: peer id for
@@ -159,6 +160,14 @@ export const GESTURE_WORD = /^[a-z][a-z0-9_-]{0,23}$/;
 
 /** A placed exhibit's id (scene_validator ID_PATTERN). */
 const EXHIBIT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Whether a value is a room item's id (scene_validator ID_PATTERN), such as a group talk orb's.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+const isItemId = (value) => typeof value === 'string' && EXHIBIT_ID.test(value);
 
 /** @var {RegExp} A dance move's name (live/avatarmotion-lazy MOVES keys). */
 const MOVE_NAME = /^[a-z][a-z0-9]{0,23}$/;
@@ -419,7 +428,7 @@ const buildState = (message) => {
     const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
         qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
         pk: statePoke(message.pk), fl: isPeerId(message.fl) ? message.fl : null, nf: stateUnfollow(message.nf),
-        ot: isPeerId(message.ot) ? message.ot : null};
+        ot: isPeerId(message.ot) ? message.ot : null, go: isItemId(message.go) ? message.go : null};
     Object.keys(optional).forEach((key) => {
         if (optional[key]) {
             built[key] = optional[key];

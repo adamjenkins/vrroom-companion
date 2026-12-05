@@ -20,7 +20,8 @@ For mod_vrroom 0.2.6.
   companion has the LiveKit admin settings) until a teacher unmutes them, and a removed person cannot come back into
   that live room until everyone has left it. Teachers never remove each other, and mute each other only when the
   activity allows it; a muted teacher can unmute themselves. One-to-one talk between two people (feature
-  `onetoone1`): invitations are passed on to the person invited only, and turned off with the activity's setting. Needs mod_vrroom
+  `onetoone1`): invitations are passed on to the person invited only, and turned off with the activity's setting. Group talk orbs (feature `group1`): which orb each person
+  is in is passed on to the room. Needs mod_vrroom
   and vrroomruntime_companion with the same features.
 - **Flying and poking seen by others.** `vrroom-sync` passes on how someone flies (on the ground, flying, or flying
   through walls; feature `fly1`) and the last poke they gave (who, where, which way; feature `poke1`), so others

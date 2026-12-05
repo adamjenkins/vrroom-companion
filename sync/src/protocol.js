@@ -31,11 +31,13 @@ export const SERVER_VERSION = '0.2.1';
  * says moderate, with mute and remove enforced here (src/rooms.js moderate()); 'onetoone1': an addressed state frame
  * may carry a one-to-one talk request ({t: 'o', do, to, n}) to that one person, and states may carry the talk
  * partner (ot); both are dropped when the sender's token says the activity has one-to-one talk off. The two
- * partners' browsers keep their audio between them with LiveKit's publisher-side subscription permissions.
+ * partners' browsers keep their audio between them with LiveKit's publisher-side subscription permissions;
+ * 'group1': states may carry the group talk orb the person is in (go), relayed like any other state key; the members'
+ * browsers keep the group's audio among them the same way.
  */
 export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
     'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1',
-    'onetoone1']);
+    'onetoone1', 'group1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;

@@ -273,3 +273,12 @@ test('teacher actions are limited to 2 a second, burst 5', () => {
     }
     assert.equal(states(a.ws).length, LIMITS.moderate.burst);
 });
+
+test('group1: the group talk orb someone is in (go) is relayed in the state; a bad id is left out', () => {
+    assert.ok(FEATURES.includes('group1'));
+    const {a, b} = classroom();
+    deliver(b.ws, {t: 'state', d: encode('state', {t: 's', m: '3d', sc: 'scene1', mic: 'on', go: 'orb-2'})});
+    assert.equal(decode('state', states(a.ws)[0].d).go, 'orb-2');
+    deliver(b.ws, {t: 'state', d: encode('state', {t: 's', m: '3d', sc: 'scene1', mic: 'off', go: 'not an id!'})});
+    assert.equal(Object.hasOwn(decode('state', states(a.ws)[1].d), 'go'), false);
+});

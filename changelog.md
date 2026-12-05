@@ -30,7 +30,9 @@ All notable changes to this stack are documented here. The format follows
   moderator is allowed; anyone not in the room is refused (owner's revision, about 21:00 JST). `onetoone1` (one-to-one
   talk): addressed `{t: 'o', do, to, n}` like messages, new `onetoone` bucket (1/s, burst 3), state key `ot`; both
   dropped for a sender whose claim `onetoone` is false (missing: allowed). Its audio is the browsers' (LiveKit publisher
-  subscription permissions). Tests: `test/moderate.test.js`, `test/livekit_admin.test.js`.
+  subscription permissions). `group1`: state key `go` (group talk orb id, the exhibit id pattern), codec copy re-synced
+  from mod_vrroom f6b2745; relayed as is, no claim, audio the browsers'. Tests: `test/moderate.test.js`,
+  `test/livekit_admin.test.js`.
 - Features `fly1` and `poke1`: the state keys `fm` ('fly' | 'noclip') and `pk` ({p, at, d, s, n, b}: target, hit point
   within ±3 m, unit push direction, sender time in ms, counter, bubble -1..9), from the re-synced codec copy
   (mod_vrroom `live/codec.js`, 2026-12-05). A state with a new `pk.n` also takes from a new `poke` bucket (4 per

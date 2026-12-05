@@ -125,6 +125,9 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
   does not touch the audio: the two partners' browsers keep it between them with LiveKit's publisher-side track
   subscription permissions (vrroomruntime_companion's transport), which the voice server enforces against every
   other client.
+- **Group talk** (`group1`): a plain state may carry `go`, the id of the group talk orb the person is in (letters,
+  digits, `_` and `-`, up to 64; a bad id is left out). The relay passes it on like any other state key and does not
+  touch the audio: the members' browsers keep it within the group, as for one-to-one talk.
 
 ## Flying and poking (features `fly1`, `poke1`)
 

@@ -70,7 +70,7 @@ describe('challenge over HTTP', () => {
         assert.ok(body.ts >= start && body.ts <= seconds());
         assert.match(body.mac, /^[0-9a-f]{64}$/);
         assert.equal(body.mac, moodleMac(nonce, ISSUER, body.ts));
-        assert.deepEqual(body.features, ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1', 'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1', 'onetoone1']);
+        assert.deepEqual(body.features, ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1', 'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1', 'onetoone1', 'group1']);
         assert.equal(body.status.status, 'ok');
         assert.equal(body.status.livekit, 'off');
         assert.equal(body.status.rooms, 0);
