@@ -161,8 +161,13 @@ export const verify = (token, secret, {purpose, issuers, now, maxLifetime}) => {
             }
             // present: Moodle signs it only for someone who may present (mod/vrroom:present); anything but true is
             // false, so an older token (without it) admits a peer who may not present.
+            // moderate: likewise, signed only for someone with mod/vrroom:moderate; only such a peer's teacher actions
+            // (moderate1) are relayed. teachermute and onetoone are the activity's settings: moderators may mute
+            // each other only when teachermute is true; onetoone false turns one-to-one talk off (an older
+            // token without it allows them, the setting's default).
             Object.assign(result, {sub: claims.sub, room: claims.room, name: claims.name, kind: claims.kind,
-                max: claims.max, present: claims.present === true});
+                max: claims.max, present: claims.present === true, moderate: claims.moderate === true,
+                teachermute: claims.teachermute === true, onetoone: claims.onetoone !== false});
         } else if (purpose === 'test') {
             if (typeof claims.nonce !== 'string' || !NONCE.test(claims.nonce)) {
                 return fail(UNAUTHORISED, 'claims');

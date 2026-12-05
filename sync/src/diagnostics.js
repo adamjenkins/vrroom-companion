@@ -5,7 +5,7 @@
 
 /** Reasons of a join_refused line (token checks from jwt.js, then the connection and room checks). */
 export const REFUSAL_REASONS = Object.freeze(['shape', 'signature', 'issuer', 'purpose', 'claims', 'expired', 'times',
-    'origin', 'subprotocol', 'protocol', 'full', 'busy']);
+    'origin', 'subprotocol', 'protocol', 'full', 'busy', 'removed']);
 
 /** A reason is logged at most once per this window; the next line says how many were left out. */
 export const REFUSAL_WINDOW_MS = 60000;

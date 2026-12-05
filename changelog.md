@@ -18,6 +18,19 @@ All notable changes to this stack are documented here. The format follows
   may come in parts (`pt`). Re-synced again (2026-12-02): only the description of `f` changed (it now marks the last
   message of a full snapshot, alone or with its last bodies); what the codec accepts is unchanged. mod_vrroom's
   browsers now send at most 20 world messages a second (2 a turn), under the `world` bucket's 30.
+- Features `follow1`, `message1`, `moderate1`, `onetoone1` (the person menu; owner 2026-12-05, spec
+  `SPEC-2026-12-05-person-menu-wire.md` in mod_vrroom's dev-docs): state keys `fl`, `nf`; addressed messages
+  `{t: 'm', to, x, n}` relayed only to the frame's `to` when it equals the message's and is in the room, new `message`
+  bucket (1/s, burst 3); teacher actions `{t: 'x', do, to?, sc?, at?, n}` broadcast only from a peer with the new join
+  claim `moderate: true` (`jwt.js`; peer info `moderate: true`), new `moderate` bucket (2/s, burst 5),
+  `Rooms.moderate()`: `mute`/`unmute` through LiveKit UpdateParticipant (`livekit_admin.js` `setCanPublish`,
+  re-applied every `MUTE_REAPPLY_MS` = 10 s and on rejoin), `remove` closes with the new code 4412 `CLOSE.REMOVED`,
+  leave reason `removed`, and refuses the peer in that room until it empties (refusal reason `removed`). A moderator
+  is never removed; mute/unmute of a moderator needs the sender's claim `teachermute: true`; self-unmute by a
+  moderator is allowed; anyone not in the room is refused (owner's revision, about 21:00 JST). `onetoone1` (one-to-one
+  talk): addressed `{t: 'o', do, to, n}` like messages, new `onetoone` bucket (1/s, burst 3), state key `ot`; both
+  dropped for a sender whose claim `onetoone` is false (missing: allowed). Its audio is the browsers' (LiveKit publisher
+  subscription permissions). Tests: `test/moderate.test.js`, `test/livekit_admin.test.js`.
 - Features `fly1` and `poke1`: the state keys `fm` ('fly' | 'noclip') and `pk` ({p, at, d, s, n, b}: target, hit point
   within ±3 m, unit push direction, sender time in ms, counter, bubble -1..9), from the re-synced codec copy
   (mod_vrroom `live/codec.js`, 2026-12-05). A state with a new `pk.n` also takes from a new `poke` bucket (4 per

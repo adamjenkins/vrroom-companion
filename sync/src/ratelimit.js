@@ -16,6 +16,10 @@
  *
  * A state that carries a new poke ("poke1": its pk.n differs from the last poke relayed from that session) also takes
  * from `poke` (4 per second, burst 4); when it is empty the whole state is dropped, as for any state over its limit.
+ *
+ * Addressed messages ("message1", t 'm') take from `message` (1 per second, burst 3) and teacher actions
+ * ("moderate1", t 'x') from `moderate` (2 per second, burst 5), and one-to-one talk requests ("onetoone1", t 'o')
+ * from `onetoone` (1 per second, burst 3), instead of `state`; over the limit they are dropped.
  */
 export const LIMITS = Object.freeze({
     all: Object.freeze({rate: 80, burst: 160}),
@@ -23,6 +27,9 @@ export const LIMITS = Object.freeze({
     state: Object.freeze({rate: 4, burst: 8}),
     world: Object.freeze({rate: 30, burst: 60}),
     poke: Object.freeze({rate: 4, burst: 4}),
+    message: Object.freeze({rate: 1, burst: 3}),
+    moderate: Object.freeze({rate: 2, burst: 5}),
+    onetoone: Object.freeze({rate: 1, burst: 3}),
     auth: Object.freeze({rate: 0.1, burst: 1}),
     ping: Object.freeze({rate: 1, burst: 2}),
     op: Object.freeze({rate: 60, burst: 120}),
@@ -91,7 +98,8 @@ export const createAbuseCounter = (limit = ABUSE_DROPS, windowms = ABUSE_WINDOW_
  * The set of per-session buckets.
  *
  * @param {number} now Current time in ms.
- * @returns {{all: Object, pose: Object, state: Object, world: Object, poke: Object, auth: Object, ping: Object, op: Object,
+ * @returns {{all: Object, pose: Object, state: Object, world: Object, poke: Object, message: Object,
+ *     moderate: Object, onetoone: Object, auth: Object, ping: Object, op: Object,
  *     replay: Object}}
  */
 export const createSessionLimits = (now) => {

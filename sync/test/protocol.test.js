@@ -84,7 +84,7 @@ test('server frame builders', () => {
         exp: 123,
         posehz: 15,
         features: ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
-            'world1', 'fly1', 'poke1'],
+            'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1', 'onetoone1'],
     });
     assert.deepEqual(JSON.parse(Protocol.join(other)), {t: 'join', peer: {p: peerId(2), name: 'Kim', kind: 'preview'}});
     assert.deepEqual(JSON.parse(Protocol.leave(peerId(2), 'timeout')), {t: 'leave', p: peerId(2), r: 'timeout'});
@@ -100,7 +100,7 @@ test('constants match the contract', () => {
     assert.equal(Protocol.MAX_FRAME, 4096);
     assert.deepEqual({...Protocol.CLOSE}, {
         NORMAL: 1000, GOING_AWAY: 1001, TOO_BIG: 1009, PROTOCOL: 4000, HELLO_TIMEOUT: 4001, SLOW: 4008,
-        UNAUTHORISED: 4401, FORBIDDEN: 4403, REPLACED: 4409, EXPIRED: 4410, RATE: 4429, FULL: 4503, BUSY: 4504,
+        UNAUTHORISED: 4401, FORBIDDEN: 4403, REPLACED: 4409, EXPIRED: 4410, REMOVED: 4412, RATE: 4429, FULL: 4503, BUSY: 4504,
     });
 });
 

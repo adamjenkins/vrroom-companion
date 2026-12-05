@@ -339,6 +339,12 @@ export class Session {
         this.exp = claims.exp;
         const admitted = this.rooms.admit(this, claims, now);
         if (!admitted.ok) {
+            if (admitted.code === CLOSE.REMOVED) {
+                // Removed by a teacher from this room, which has not emptied since: the close code says it all.
+                this.refused('join_refused', 'removed');
+                this.kick(CLOSE.REMOVED, 'removed');
+                return;
+            }
             this.refused('join_refused', admitted.code === CLOSE.FULL ? 'full' : 'busy');
             this.send(Protocol.error(admitted.code === CLOSE.FULL ? 'full' : 'busy'));
             this.kick(admitted.code);
@@ -405,14 +411,42 @@ export class Session {
             return;
         }
         const message = decode('state', data);
-        const clean = message ? encode('state', message) : null;
+        let clean = message ? encode('state', message) : null;
         if (clean === null) {
             this.onMalformed();
             return;
         }
         const world = message.t === 'w';
-        if (!(world ? this.limits.world : this.limits.state).take(now)) {
+        // Addressed messages (message1) and teacher actions (moderate1) have their own buckets too.
+        const bucket = world ? this.limits.world : message.t === 'm' ? this.limits.message :
+            message.t === 'x' ? this.limits.moderate : message.t === 'o' ? this.limits.onetoone : this.limits.state;
+        if (!bucket.take(now)) {
             return;
+        }
+        if (message.t === 'm' || message.t === 'o') {
+            // A message (message1) or a one-to-one talk request (onetoone1): only ever to the one person it names, in
+            // the sender's room; never stored, never broadcast. One-to-one talk needs the activity's setting.
+            this.malformed = 0;
+            if (to && message.to === to && (message.t === 'm' || this.peer.onetoone !== false)) {
+                this.rooms.sendStateTo(this.room, this.peer, to, clean);
+            }
+            return;
+        }
+        if (message.t === 'x') {
+            // To everyone else in the room, and only from someone who may moderate (Rooms.moderate decides).
+            this.malformed = 0;
+            if (!to) {
+                this.rooms.moderate(this.room, this.peer, message, clean);
+            }
+            return;
+        }
+        // With one-to-one talk off in the activity, the talk partner (ot, onetoone1) is left out of the state.
+        if (!world && this.peer.onetoone === false && Object.hasOwn(message, 'ot')) {
+            delete message.ot;
+            clean = encode('state', message);
+            if (clean === null) {
+                return;
+            }
         }
         // A new poke (poke1) also takes from the poke bucket; the counter of the last one relayed tells new from old.
         const poke = !world && message.pk ? message.pk.n : null;

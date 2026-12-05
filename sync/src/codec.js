@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-05, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1 and poke1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-05, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1 and onetoone1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -47,6 +47,16 @@
  *       (|p| <= 40, 3 decimals; null or absent: not cut), a: how far apart it is exploded (0..1, 3 decimals),
  *       x: the layers seen through (a bit mask 0..255)}; a bad record is left out, and so is ex with none left.
  *       At most 512 bytes.
+ *       The person menu (0.2.6) adds fl ("follow1": the peer id followed), nf ("follow1": at most MAX_UNFOLLOW peer
+ *       ids told to stop following) and ot ("onetoone1": the one-to-one talk partner; a talk is where two name each
+ *       other).
+ * message (on the state channel, "message1", 0.2.6) {t: 'm', to: peer id, x: text (1..MAX_MESSAGE characters),
+ *       n}: sent to that person only. At most 1400 bytes (LIMITS.message).
+ * teacher's action (on the state channel, "moderate1", 0.2.6) {t: 'x', do: a MODERATE_ACTIONS key[, to: peer id for
+ *       mute, unmute and remove][, sc: scene id for bring and follow][, at: [x, y, z] for bring], n}: taken only from
+ *       a moderator (the server's roster says so).
+ * one-to-one talk (on the state channel, "onetoone1", 0.2.6) {t: 'o', do: 'invite'|'accept'|'decline'|'end', to:
+ *       peer id, n}: sent to that person only.
  * world (on the state channel, "world1", 0.2.6) {t: 'w', sc: scene id, n: the sender's counter (0..2^31-1)
  *       [, f: 1 the last message of a full snapshot (alone, or with its last bodies)][, aw: 1 the sender stops
  *       driving now (its tab is hidden, its headset off or its frames too slow): the others pass it over at once]
@@ -77,7 +87,17 @@
  */
 
 /** Size limits in bytes and the coordinate bound in metres. */
-export const LIMITS = Object.freeze({pose: 1024, state: 512, world: 1800, maxcoord: 1000});
+export const LIMITS = Object.freeze({pose: 1024, state: 512, world: 1800, message: 1400, maxcoord: 1000});
+
+/** Longest message to one person ("message1"), in characters. */
+export const MAX_MESSAGE = 280;
+
+/** Most people in a "stop following me" list ("follow1"). */
+export const MAX_UNFOLLOW = 8;
+
+/** What a teacher may do to the room ("moderate1"); to: whether the action names one person. */
+export const MODERATE_ACTIONS = Object.freeze({bring: false, mute: true, unmute: true, remove: true, follow: false,
+    unfollow: false});
 
 /** Largest sequence number. */
 const MAX_SEQ = 2147483647;
@@ -398,7 +418,8 @@ const buildState = (message) => {
     // Raised hands ("floor1"): hd while this person's hand is up. Keys in the order they have always been sent.
     const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
         qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
-        pk: statePoke(message.pk)};
+        pk: statePoke(message.pk), fl: isPeerId(message.fl) ? message.fl : null, nf: stateUnfollow(message.nf),
+        ot: isPeerId(message.ot) ? message.ot : null};
     Object.keys(optional).forEach((key) => {
         if (optional[key]) {
             built[key] = optional[key];
@@ -504,6 +525,99 @@ const statePoke = (pk) => {
     const at = vectorWithin(pk.at, 3);
     const d = vectorWithin(pk.d, 1);
     return at && d ? {p: pk.p, at: at, d: d, s: Math.round(pk.s), n: pk.n, b: pk.b} : null;
+};
+
+/**
+ * Whether a value is a live peer id.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export const isPeerId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+
+/**
+ * The people told to stop following this person ("follow1", nf), or null: at most MAX_UNFOLLOW peer ids, no repeats.
+ *
+ * @param {*} nf
+ * @returns {string[]|null}
+ */
+const stateUnfollow = (nf) => {
+    if (!Array.isArray(nf) || !nf.length || nf.length > MAX_UNFOLLOW || !nf.every(isPeerId)) {
+        return null;
+    }
+    return Array.from(new Set(nf));
+};
+
+/**
+ * A message to one person ("message1", 0.2.6), or null: to whom (to), the text (x: trimmed, 1 to MAX_MESSAGE
+ * characters, control characters dropped) and a counter (n). It is sent to that person only.
+ *
+ * @param {*} message
+ * @returns {Object|null}
+ */
+const buildMessage = (message) => {
+    if (!isObject(message) || message.t !== 'm' || !isPeerId(message.to) || typeof message.x !== 'string'
+            || !intWithin(message.n, 0, 2147483647)) {
+        return null;
+    }
+    // eslint-disable-next-line no-control-regex
+    const text = message.x.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim();
+    if (!text || Array.from(text).length > MAX_MESSAGE) {
+        return null;
+    }
+    return {t: 'm', to: message.to, x: text, n: message.n};
+};
+
+/** What a one-to-one talk's message does ("onetoone1"). */
+export const TALK_ACTIONS = Object.freeze(['invite', 'accept', 'decline', 'end']);
+
+/**
+ * A one-to-one talk's message ("onetoone1", 0.2.6), or null: an invitation to talk one to one, its answer, or the
+ * end (do), to whom (to) and a counter (n). It is sent to that person only. While a talk lasts, each of the two names
+ * the other in their own state (ot); a talk is only where the two name each other.
+ *
+ * @param {*} message
+ * @returns {Object|null}
+ */
+const buildTalk = (message) => (isObject(message) && message.t === 'o' && TALK_ACTIONS.indexOf(message.do) !== -1
+    && isPeerId(message.to) && intWithin(message.n, 0, 2147483647) ? {t: 'o', 'do': message.do, to: message.to, n: message.n}
+    : null);
+
+/**
+ * A teacher's action on the room ("moderate1", 0.2.6), or null: what (do: a MODERATE_ACTIONS key), to whom (to: for
+ * mute, unmute and remove only), where (sc and at: for bring, the teacher's room and place; sc for follow) and a
+ * counter (n). Receivers act on it only from someone the server lists as a moderator.
+ *
+ * @param {*} message
+ * @returns {Object|null}
+ */
+const buildModerate = (message) => {
+    if (!isObject(message) || message.t !== 'x' || !Object.prototype.hasOwnProperty.call(MODERATE_ACTIONS, message.do)
+            || !intWithin(message.n, 0, 2147483647)) {
+        return null;
+    }
+    const named = MODERATE_ACTIONS[message.do];
+    if (named !== isPeerId(message.to) || (!named && message.to !== undefined)) {
+        return null;
+    }
+    const built = {t: 'x', 'do': message.do, n: message.n};
+    if (named) {
+        built.to = message.to;
+    }
+    if (message.do === 'bring' || message.do === 'follow') {
+        if (!isSceneId(message.sc)) {
+            return null;
+        }
+        built.sc = message.sc;
+    }
+    if (message.do === 'bring') {
+        const at = vectorWithin(message.at, LIMITS.maxcoord);
+        if (!at) {
+            return null;
+        }
+        built.at = at;
+    }
+    return built;
 };
 
 /**
@@ -775,7 +889,7 @@ export const encode = (channel, message) => {
             built.r = roundPose(built.r);
         }
     } else if (channel === 'state') {
-        built = isObject(message) && message.t === 'w' ? buildWorld(message) : buildState(message);
+        built = buildStateChannel(message);
     }
     if (!built) {
         return null;
@@ -804,7 +918,7 @@ export const encode = (channel, message) => {
             text = JSON.stringify(built);
         }
     });
-    const limit = built.t === 'w' ? LIMITS.world : LIMITS[channel];
+    const limit = {w: LIMITS.world, m: LIMITS.message}[built.t] || LIMITS[channel];
     return byteLength(text) <= limit ? text : null;
 };
 
@@ -834,8 +948,32 @@ export const decode = (channel, data) => {
     if (channel === 'pose') {
         return buildPose(parsed);
     }
-    if (isObject(parsed) && parsed.t === 'w') {
-        return buildWorld(parsed);
+    if (isObject(parsed) && (parsed.t === 'w' || parsed.t === 'm' || parsed.t === 'x' || parsed.t === 'o')) {
+        return byteLength(data) <= (parsed.t === 'm' ? LIMITS.message : LIMITS.world) ? buildStateChannel(parsed) : null;
     }
     return byteLength(data) <= LIMITS.state ? buildState(parsed) : null;
+};
+
+/**
+ * Rebuild a message of the state channel by its type: a state (s), a world (w, "world1"), a message to one person (m,
+ * "message1"), a teacher's action (x, "moderate1") or a one-to-one talk's message (o, "onetoone1").
+ *
+ * @param {*} message
+ * @returns {Object|null}
+ */
+const buildStateChannel = (message) => {
+    const type = isObject(message) ? message.t : null;
+    if (type === 'w') {
+        return buildWorld(message);
+    }
+    if (type === 'm') {
+        return buildMessage(message);
+    }
+    if (type === 'x') {
+        return buildModerate(message);
+    }
+    if (type === 'o') {
+        return buildTalk(message);
+    }
+    return buildState(message);
 };

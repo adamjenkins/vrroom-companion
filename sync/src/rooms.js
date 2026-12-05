@@ -17,6 +17,13 @@ export const SKIP_BUFFERED = 262144;
 /** Buffered bytes above which a session is closed as a slow consumer. */
 export const MAX_BUFFERED = 4 * 1024 * 1024;
 
+/** How often a teacher's mute is applied again to LiveKit while it lasts (ms): a fresh room token from Moodle would
+ * otherwise let the muted person publish again. */
+export const MUTE_REAPPLY_MS = 10000;
+
+/** Teacher actions (moderate1) that name a target person. */
+const TARGETED = Object.freeze(['mute', 'unmute', 'remove']);
+
 /** Most ops a room's ring keeps (the oldest are dropped). */
 export const RING_MAX_OPS = 50000;
 
@@ -111,7 +118,8 @@ export class Rooms {
      * @returns {Object}
      */
     static peerView(peer) {
-        return {sub: peer.sub, name: peer.name, kind: peer.kind, present: peer.present === true};
+        return {sub: peer.sub, name: peer.name, kind: peer.kind, present: peer.present === true,
+            moderate: peer.moderate === true};
     }
 
     /**
@@ -152,15 +160,20 @@ export class Rooms {
      * Admit a session whose hello token has been verified.
      *
      * @param {Object} session
-     * @param {Object} claims Verified join claims ({iss, sub, room, name, kind, max, exp, present}).
+     * @param {Object} claims Verified join claims ({iss, sub, room, name, kind, max, exp, present, moderate}).
      * @param {number} now ms
-     * @returns {{ok: true}|{ok: false, code: number}} code 4503 (room full) or 4504 (server full).
+     * @returns {{ok: true}|{ok: false, code: number}} code 4503 (room full), 4504 (server full) or 4412 (a teacher
+     *     removed this person from this room, which has not emptied since).
      */
     admit(session, claims, now) {
         const peerkey = claims.iss + '\n' + claims.sub;
         const key = claims.iss + '\n' + claims.room;
         const cap = Math.min(claims.max, this.maxRoomPeers);
         const previouskey = this.index.get(peerkey);
+        const existing = this.rooms.get(key);
+        if (existing && existing.banned.has(claims.sub)) {
+            return {ok: false, code: CLOSE.REMOVED};
+        }
 
         // Same peer, same room: a second tab or a reconnect within the away grace takes over.
         if (previouskey === key) {
@@ -169,10 +182,14 @@ export class Rooms {
             const old = peer.session;
             peer.session = session;
             peer.awayUntil = 0;
-            // The newer token decides whether this person may present; the others hear of a change.
+            // The newer token decides whether this person may present and moderate; the others hear of a change.
             const present = claims.present === true;
-            const changed = peer.present !== present;
+            const moderate = claims.moderate === true;
+            const changed = peer.present !== present || peer.moderate !== moderate;
             peer.present = present;
+            peer.moderate = moderate;
+            peer.teachermute = claims.teachermute === true;
+            peer.onetoone = claims.onetoone !== false;
             // A new connection starts without ops: it asks for a replay first.
             peer.live = false;
             peer.replay = null;
@@ -184,6 +201,10 @@ export class Rooms {
             this.sendWelcome(room, peer, claims.exp);
             if (changed) {
                 this.broadcast(room, Protocol.join(peer), peer.sub);
+            }
+            if (room.muted.has(peer.sub)) {
+                // A reconnect may come with a fresh voice token: the mute holds.
+                this.applyMute(room, peer.sub, true);
             }
             return {ok: true};
         }
@@ -221,6 +242,11 @@ export class Rooms {
                 epoch: this.makeEpoch(),
                 seq: 0,
                 ring: {items: [], start: 0, first: 1, bytes: 0},
+                // Teacher actions (moderate1), in memory until the room empties: people removed (refused with 4412)
+                // and people muted (their voice publishing stopped in LiveKit, applied again every MUTE_REAPPLY_MS).
+                banned: new Set(),
+                muted: new Set(),
+                mutedAt: 0,
             };
             this.rooms.set(key, room);
             this.emit('roomOpened', {room: Rooms.roomView(room)});
@@ -231,6 +257,9 @@ export class Rooms {
             name: claims.name,
             kind: claims.kind,
             present: claims.present === true,
+            moderate: claims.moderate === true,
+            teachermute: claims.teachermute === true,
+            onetoone: claims.onetoone !== false,
             session,
             awayUntil: 0,
             pose: null,
@@ -246,6 +275,10 @@ export class Rooms {
         this.sendWelcome(room, peer, claims.exp);
         this.broadcast(room, Protocol.join(peer), peer.sub);
         this.emit('peerJoined', {room: Rooms.roomView(room), peer: Rooms.peerView(peer)});
+        if (room.muted.has(peer.sub)) {
+            // Muted by a teacher, left and came back: still muted until unmute or the room empties.
+            this.applyMute(room, peer.sub, true);
+        }
         return {ok: true};
     }
 
@@ -345,6 +378,74 @@ export class Rooms {
             if (other !== peer && other.session && !(Number(other.session.bufferedAmount) > SKIP_BUFFERED)) {
                 other.session.send(frame);
             }
+        }
+    }
+
+    /**
+     * A teacher action (moderate1, t 'x') from a peer: relayed to everyone else in the room (not stored) only when the
+     * sender's Moodle token says they may moderate, and, for mute, unmute and remove, only when the target is in the
+     * room and: someone who may not moderate; or, for mute and unmute, another moderator when the sender's token says
+     * the activity lets teachers mute teachers (teachermute); or the sender themselves, for unmute only (a muted teacher
+     * unmuting themselves). Nobody removes a moderator. The relay enforces mute
+     * (LiveKit publishing stopped until unmute or the room empties) and remove (the person is closed with 4412, the
+     * others told 'removed', and refused in this room until it empties).
+     *
+     * @param {Object} room
+     * @param {Object} peer Sender.
+     * @param {{do: string, to?: string}} action Decoded teacher action.
+     * @param {string} clean Its codec string.
+     * @returns {boolean} Whether it was relayed.
+     */
+    moderate(room, peer, action, clean) {
+        if (peer.moderate !== true) {
+            return false;
+        }
+        let target = null;
+        if (TARGETED.includes(action.do)) {
+            target = typeof action.to === 'string' ? room.peers.get(action.to) : undefined;
+            if (!target) {
+                return false;
+            }
+            if (target === peer) {
+                if (action.do !== 'unmute') {
+                    return false;
+                }
+            } else if (target.moderate === true && (action.do === 'remove' || peer.teachermute !== true)) {
+                return false;
+            }
+        }
+        this.broadcast(room, Protocol.state(peer.sub, clean), peer.sub);
+        if (action.do === 'mute') {
+            room.muted.add(target.sub);
+            this.applyMute(room, target.sub, true);
+        } else if (action.do === 'unmute') {
+            if (room.muted.delete(target.sub)) {
+                this.applyMute(room, target.sub, false);
+            }
+        } else if (action.do === 'remove') {
+            room.banned.add(target.sub);
+            room.muted.delete(target.sub);
+            const session = target.session;
+            target.session = null;
+            if (session) {
+                session.kick(CLOSE.REMOVED, 'removed');
+            }
+            this.remove(room, target, 'removed');
+        }
+        return true;
+    }
+
+    /**
+     * Stop or allow a person's voice publishing in LiveKit (when the LiveKit admin settings are given).
+     *
+     * @param {Object} room
+     * @param {string} sub
+     * @param {boolean} muted
+     */
+    applyMute(room, sub, muted) {
+        if (this.livekit && this.livekit.enabled && typeof this.livekit.setCanPublish === 'function') {
+            // Never rejects.
+            this.livekit.setCanPublish(room.room, sub, !muted);
         }
     }
 
@@ -501,6 +602,17 @@ export class Rooms {
         }
         for (const [room, peer] of expired) {
             this.remove(room, peer, 'timeout');
+        }
+        // Mutes are applied again while they last.
+        for (const room of this.rooms.values()) {
+            if (room.muted.size > 0 && now - room.mutedAt >= MUTE_REAPPLY_MS) {
+                room.mutedAt = now;
+                for (const sub of room.muted) {
+                    if (room.peers.has(sub)) {
+                        this.applyMute(room, sub, true);
+                    }
+                }
+            }
         }
     }
 

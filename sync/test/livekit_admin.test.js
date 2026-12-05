@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import http from 'node:http';
 import {test} from 'node:test';
-import {ADMIN_TOKEN_TTL, REMOVE_PATH, createLiveKitAdmin} from '../src/livekit_admin.js';
+import {ADMIN_TOKEN_TTL, REMOVE_PATH, UPDATE_PATH, createLiveKitAdmin} from '../src/livekit_admin.js';
 import {captureLog, peerId, roomId} from './helpers.js';
 
 const KEY = 'APItestkey0001';
@@ -126,4 +126,39 @@ test('404 (not in the voice room) is logged at debug level only', async () => {
     await admin.removeParticipant(roomId(7), peerId(8));
     await livekit.close();
     assert.deepEqual(lines.map((line) => JSON.parse(line).level), ['debug']);
+});
+
+test('UpdateParticipant (a teacher\'s mute): the microphone-only permission with canPublish, a room admin token', async () => {
+    const livekit = await fakeLiveKit(200);
+    const now = 1760000000000;
+    const admin = createLiveKitAdmin({url: livekit.url, key: KEY, secret: SECRET}, {now: () => now});
+    try {
+        await admin.setCanPublish(roomId(5), peerId(6), false);
+        await admin.setCanPublish(roomId(5), peerId(6), true);
+        assert.equal(livekit.requests.length, 2);
+        for (const [i, can] of [[0, false], [1, true]]) {
+            const request = livekit.requests[i];
+            assert.equal(request.method, 'POST');
+            assert.equal(request.url, UPDATE_PATH);
+            assert.deepEqual(JSON.parse(request.body), {room: roomId(5), identity: peerId(6), permission: {
+                canSubscribe: true, canPublish: can, canPublishData: false, canPublishSources: ['MICROPHONE']}});
+            const claims = payloadOf(request.headers.authorization.replace(/^Bearer /, ''));
+            assert.deepEqual(claims.video, {roomAdmin: true, room: roomId(5)});
+            assert.equal(claims.exp - claims.nbf, ADMIN_TOKEN_TTL);
+        }
+    } finally {
+        await livekit.close();
+    }
+});
+
+test('UpdateParticipant failures never throw, and nothing is sent without the admin settings', async () => {
+    const livekit = await fakeLiveKit(404);
+    const {log} = captureLog();
+    try {
+        await createLiveKitAdmin({url: livekit.url, key: KEY, secret: SECRET}, {log}).setCanPublish(roomId(5), peerId(6), false);
+        await createLiveKitAdmin({url: '', key: KEY, secret: SECRET}).setCanPublish(roomId(5), peerId(6), false);
+        assert.equal(livekit.requests.length, 1);
+    } finally {
+        await livekit.close();
+    }
 });

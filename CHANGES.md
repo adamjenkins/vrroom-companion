@@ -13,6 +13,15 @@ For mod_vrroom 0.2.6.
 - **Security: the WebSocket library is updated** (ws 8.22.0 → 8.23.1). The older one could be made to use up the
   server's memory by a client that sends pings and never reads the replies (advisory GHSA-37g9-w4hg-h9qr, high).
   Rebuild the image.
+- **The person menu in live rooms.** `vrroom-sync` passes on who follows whom (feature `follow1`), messages from
+  one person to another (feature `message1`: to that person only, at most one a second, never kept or logged), and
+  a teacher's actions (feature `moderate1`: bring everyone, follow me, mute, remove), only from people Moodle lets
+  moderate. The relay makes mute and remove stick: a muted person's voice is stopped on the voice server (when the
+  companion has the LiveKit admin settings) until a teacher unmutes them, and a removed person cannot come back into
+  that live room until everyone has left it. Teachers never remove each other, and mute each other only when the
+  activity allows it; a muted teacher can unmute themselves. One-to-one talk between two people (feature
+  `onetoone1`): invitations are passed on to the person invited only, and turned off with the activity's setting. Needs mod_vrroom
+  and vrroomruntime_companion with the same features.
 - **Flying and poking seen by others.** `vrroom-sync` passes on how someone flies (on the ground, flying, or flying
   through walls; feature `fly1`) and the last poke they gave (who, where, which way; feature `poke1`), so others
   see it. A new poke is passed on at most 4 times a second per person. Needs mod_vrroom with the same features.

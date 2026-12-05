@@ -36,7 +36,8 @@ test('hooks receive frozen views from the rooms', () => {
         assert.deepEqual(Object.keys(view.room), ['iss', 'room', 'size', 'max']);
     }
     const joined = seen[1][1];
-    assert.deepEqual(joined.peer, {sub: peerId(1), name: 'Sam Student', kind: 'attempt', present: false});
+    assert.deepEqual(joined.peer, {sub: peerId(1), name: 'Sam Student', kind: 'attempt', present: false,
+        moderate: false});
     assert.ok(Object.isFrozen(joined.peer));
     assert.equal(seen[2][1].state, STATE);
     assert.equal(seen[3][1].reason, 'timeout');

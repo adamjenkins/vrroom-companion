@@ -93,6 +93,39 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
 `features` (`hands1` among them) so that browsers and Moodle can tell whether gestures are relayed; the full list is
 `FEATURES` in `src/protocol.js`.
 
+## The person menu (features `follow1`, `message1`, `moderate1`, `onetoone1`)
+
+- **Following** (`follow1`): a plain state may carry `fl`, the peer someone follows, and `nf`, up to 8 peers who may
+  not follow them. Stored and relayed like the rest of the state.
+- **Messages** (`message1`): a state frame **addressed** with `to` may carry `{t: 'm', to, x, n}` (`x` 1-280
+  characters, at most 1400 bytes encoded). It goes to that one person only, when they are in the sender's room and
+  the message's own `to` matches the frame's; otherwise it is dropped. It is never broadcast, stored or logged. Its
+  own bucket: 1 a second, burst 3. Whether the receiver has blocked the sender in Moodle is for the receiver's
+  browser to apply: those per-viewer facts come from Moodle (vrroomruntime_companion), never through this relay.
+- **Teacher actions** (`moderate1`): a state frame may carry `{t: 'x', do, to?, sc?, at?, n}` (`do`: `bring`,
+  `mute`, `unmute`, `remove`, `follow`, `unfollow`). It is relayed to everyone else in the room, never stored, and
+  only from a peer whose join token carries `moderate: true` (Moodle signs it for `mod/vrroom:moderate`; welcome and
+  join show it as `moderate: true`). `mute`, `unmute` and `remove` must name someone in the room who may not
+  moderate, with two exceptions: when the sender's token carries `teachermute: true` (the activity's "Teachers may
+  mute other teachers"), `mute` and `unmute` may name another moderator; and a moderator may `unmute` themselves. A
+  moderator is never removed. Anything else is dropped. Its own bucket: 2 a second, burst 5. The relay enforces two
+  of them:
+  - `mute`: LiveKit's UpdateParticipant stops that person publishing (`canPublish: false`; the other permissions as
+    Moodle's room token grants them), applied again every 10 seconds and when they rejoin, because a fresh voice token
+    from Moodle would allow it again; `unmute` allows it. This needs `LIVEKIT_API_URL`, `LIVEKIT_API_KEY` and
+    `LIVEKIT_API_SECRET` (the challenge's `livekitadmin`); without them only the browsers keep the mute.
+  - `remove`: the person's connection is closed with 4412 `removed`, the others get `leave` with reason `removed`,
+    the person leaves the voice room, and joining that room again is refused with 4412 (logged as `join_refused`
+    reason `removed`).
+  Mutes and removals are kept in memory for the room and forgotten when it empties.
+- **One-to-one talk** (`onetoone1`): a state frame addressed with `to` may carry `{t: 'o', do, to, n}` (`do`:
+  `invite`, `accept`, `decline`, `end`), relayed like a message to that one person only (its own bucket: 1 a second,
+  burst 3); a plain state may carry `ot`, the talk partner. When the sender's token carries `onetoone: false`
+  (the activity's "One-to-one talk" off), requests are dropped and `ot` is left out of their states. The relay
+  does not touch the audio: the two partners' browsers keep it between them with LiveKit's publisher-side track
+  subscription permissions (vrroomruntime_companion's transport), which the voice server enforces against every
+  other client.
+
 ## Flying and poking (features `fly1`, `poke1`)
 
 A plain state may carry `fm`, how someone flies (`'fly'`, stopped by walls, or `'noclip'`, through them; left out on

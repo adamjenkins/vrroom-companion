@@ -68,8 +68,9 @@ Every view is a frozen plain object (nested objects are frozen too).
 - `room` = `{iss, room, size, max}`: the issuing Moodle site (its wwwroot), the opaque room id
   (`r` + 32 hex characters, an HMAC Moodle made; it does not contain activity or group ids), the
   current number of peers (joined and briefly away) and the effective capacity.
-- `peer` = `{sub, name, kind}`: the opaque peer id (32 hex characters), the display name and
-  `attempt` or `preview`. All three come from the token Moodle signed, never from the client.
+- `peer` = `{sub, name, kind, present, moderate}`: the opaque peer id (32 hex characters), the display
+  name, `attempt` or `preview`, and whether the person may present and may moderate (booleans). All of
+  them come from the token Moodle signed, never from the client.
 
 Poses are not passed to hooks (they arrive at up to 20 per second per peer); an extension that
 needs them will get a dedicated, rate-limited hook in Phase 5.

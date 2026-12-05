@@ -357,7 +357,7 @@ To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image
 
 - **Health:** `curl -s http://127.0.0.1:8090/healthz` on the host, and
   `https://companion.example.org/healthz` from outside, answer for example
-  `{"status":"ok","service":"vrroom-sync","protocol":1,"version":"0.2.1","features":["hands1","seats1","slides1","actors1","exhibit1","floor1","dance1","goal1","world1","fly1","poke1"],"livekit":"ok","uptime":3600}`.
+  `{"status":"ok","service":"vrroom-sync","protocol":1,"version":"0.2.1","features":["hands1","seats1","slides1","actors1","exhibit1","floor1","dance1","goal1","world1","fly1","poke1","follow1","message1","moderate1","onetoone1"],"livekit":"ok","uptime":3600}`.
   `livekit` is `off` (voice not set up), `incomplete` (only some of `LIVEKIT_API_URL`, `LIVEKIT_API_KEY`,
   `LIVEKIT_API_SECRET` set), `unknown` (not checked yet), `ok`, `unauthorised` (LiveKit refuses the key or
   secret) or `unreachable` (no answer). vrroom-sync asks LiveKit once a minute. `status` is `degraded` when
@@ -407,6 +407,7 @@ WebSocket close codes of `vrroom-sync` (visible in the browser's developer tools
 | 4403 | Moodle site (issuer) or browser origin not allowed | gives up: check `VRROOM_SYNC_ISSUERS` / `VRROOM_SYNC_ORIGINS` |
 | 4409 | The same person joined again elsewhere (another tab or room) | leaves |
 | 4410 | Session expired (no renewed token in time) | asks Moodle for a new token |
+| 4412 | A teacher removed this person from the live room (also when they try again before the room empties) | gives up: "A teacher removed you from this live room" |
 | 4429 | Too many messages | gives up while joining, reconnects when in the room |
 | 4503 | Room full | shows "The live room is full" |
 | 4504 | Service full (connections or rooms) | gives up while joining, reconnects when in the room |

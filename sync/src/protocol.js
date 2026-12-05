@@ -24,10 +24,18 @@ export const SERVER_VERSION = '0.2.1';
  * holds, shared state, characters and intents of a scene), which is relayed to the others (or to `to`) under its own
  * rate limit and never stored as the sender's state, so a late joiner's welcome keeps the last plain state; 'fly1':
  * states may carry how someone flies (fm: 'fly' or 'noclip'); 'poke1': states may carry the last poke someone gave
- * (pk: target, where, which way, when, counter, bubble), a new one (a new counter) at most 4 a second (LIMITS.poke).
+ * (pk: target, where, which way, when, counter, bubble), a new one (a new counter) at most 4 a second (LIMITS.poke);
+ * 'follow1': states may carry whom someone follows (fl) and who may not follow them (nf); 'message1': a state frame
+ * addressed with `to` may carry a message to that one person ({t: 'm', to, x, n}), never broadcast or stored;
+ * 'moderate1': a state frame may carry a teacher action ({t: 'x', do, ...}), relayed only from a peer whose token
+ * says moderate, with mute and remove enforced here (src/rooms.js moderate()); 'onetoone1': an addressed state frame
+ * may carry a one-to-one talk request ({t: 'o', do, to, n}) to that one person, and states may carry the talk
+ * partner (ot); both are dropped when the sender's token says the activity has one-to-one talk off. The two
+ * partners' browsers keep their audio between them with LiveKit's publisher-side subscription permissions.
  */
 export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
-    'world1', 'fly1', 'poke1']);
+    'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1',
+    'onetoone1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
@@ -78,6 +86,7 @@ export const CLOSE = Object.freeze({
     FORBIDDEN: 4403,
     REPLACED: 4409,
     EXPIRED: 4410,
+    REMOVED: 4412,
     RATE: 4429,
     FULL: 4503,
     BUSY: 4504,
@@ -180,13 +189,14 @@ export const parseClient = (data, isBinary) => {
 /**
  * A peer as sent to clients.
  *
- * @param {{sub: string, name: string, kind: string}} peer
- * @returns {{p: string, name: string, kind: string}}
+ * @param {{sub: string, name: string, kind: string, present?: boolean, moderate?: boolean}} peer
+ * @returns {{p: string, name: string, kind: string, present?: true, moderate?: true}}
  */
 const peerInfo = (peer) => Object.assign({p: peer.sub, name: peer.name, kind: peer.kind},
     // Only someone whose Moodle token says they may present carries present (browsers take a presenter's floor,
-    // questions, slides and exhibits from them); left out otherwise, so older clients see the same frame.
-    peer.present === true ? {present: true} : {});
+    // questions, slides and exhibits from them); left out otherwise, so older clients see the same frame. moderate
+    // likewise (moderate1: browsers take teacher actions only from such a peer, and the relay passes on no other's).
+    peer.present === true ? {present: true} : {}, peer.moderate === true ? {moderate: true} : {});
 
 /**
  * welcome frame.
