@@ -39,7 +39,7 @@ services:
   livekit:
     # Apache-2.0 LiveKit server image, pulled from Docker Hub (not part of this repository).
     # Change the tag in .env (LIVEKIT_TAG) and in quadlet/vrroom-livekit.container together.
-    image: docker.io/livekit/livekit-server:${LIVEKIT_TAG:-v1.13.9}
+    image: docker.io/livekit/livekit-server:${LIVEKIT_TAG:-v1.13.11}
     network_mode: host
     command: ["--config", "/etc/livekit.yaml"]
     volumes:

@@ -27,6 +27,8 @@ All notable changes to this stack are documented here. The format follows
   poses (20/s) and world messages (30/s) fit together.
 - The image's Node.js base is pinned to `node:22.23.5-alpine3.25` (`sync/Containerfile`; was the moving tag
   `node:22-alpine`), so that a rebuild gives the same base until it is moved up on purpose.
+- LiveKit image `v1.13.9` → `v1.13.11` (patch releases) in `compose.yaml`, `.env.example` (`LIVEKIT_TAG`),
+  `quadlet/vrroom-livekit.container` and README.md.
 
 ### Fixed
 

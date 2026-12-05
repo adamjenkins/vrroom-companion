@@ -15,6 +15,8 @@ For mod_vrroom 0.2.6.
   a busy shared world no longer closes their connection as too slow.
 - **The same image on every rebuild.** The image is built on one fixed Node.js release (22.23.5 on Alpine 3.25)
   instead of whatever `node:22-alpine` was that day.
+- **LiveKit 1.13.11.** The voice server image moves from v1.13.9 to v1.13.11 (two patch releases). If your `.env`
+  sets `LIVEKIT_TAG`, change it too. Voice has not yet been tried end to end with a browser.
 
 ## 0.2.1 (2026-11-29)
 
