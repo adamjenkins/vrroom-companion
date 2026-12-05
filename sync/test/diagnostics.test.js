@@ -56,6 +56,30 @@ test('the refusal log writes a reason at most once a minute and counts the rest'
     ]);
 });
 
+test('the refusal log counts every refusal of the last hour per reason, also the ones it does not write', () => {
+    const {log} = captureLog();
+    let time = 60000 * 1000;
+    const refusals = createRefusalLog(log, () => time);
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 0, reasons: {}});
+    refusals.report('join_refused', 'signature');
+    refusals.report('join_refused', 'signature');
+    refusals.report('join_refused', 'a name, perhaps');
+    refusals.report('session_protocol', 'malformed');
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 4, reasons: {signature: 2, other: 1, malformed: 1}});
+    // 30 minutes later: an origin refusal; both minutes count.
+    time += 30 * 60000;
+    refusals.report('join_refused', 'origin');
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 5, reasons: {signature: 2, other: 1, malformed: 1, origin: 1}});
+    // 60 minutes after the first ones, they have left the hour; the origin one stays.
+    time += 30 * 60000;
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 1, reasons: {origin: 1}});
+    // After another hour nothing is left, and old minutes are dropped when the next refusal comes.
+    time += 61 * 60000;
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 0, reasons: {}});
+    refusals.report('join_refused', 'full');
+    assert.deepEqual(refusals.recent(), {minutes: 60, total: 1, reasons: {full: 1}});
+});
+
 test('the service is degraded only when voice is set up and LiveKit fails', () => {
     for (const [livekit, status] of [['off', 'ok'], ['unknown', 'ok'], ['ok', 'ok'], ['incomplete', 'degraded'],
         ['unauthorised', 'degraded'], ['unreachable', 'degraded']]) {
@@ -116,6 +140,12 @@ describe('the running service', () => {
         for (const secret of [peerId(301), peerId(302), roomId(301), 'other.example.org', 'evil.example.com']) {
             assert.equal(text.includes(secret), false);
         }
+        // The admin challenge reports the same refusals of the last hour, as counts only.
+        const answer = await (await fetch(server.http + '/v1/challenge', {
+            headers: {Authorization: 'Bearer ' + makeTestToken({nonce: '0123456789abcdef0123456789abcdef'})},
+        })).json();
+        assert.deepEqual(answer.refused, {minutes: 60, total: 5,
+            reasons: {signature: 1, issuer: 1, origin: 1, subprotocol: 1, protocol: 1}});
     });
 });
 

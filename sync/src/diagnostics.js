@@ -10,6 +10,9 @@ export const REFUSAL_REASONS = Object.freeze(['shape', 'signature', 'issuer', 'p
 /** A reason is logged at most once per this window; the next line says how many were left out. */
 export const REFUSAL_WINDOW_MS = 60000;
 
+/** Minutes of refusal counts kept for the admin challenge (`refused`). */
+export const RECENT_MINUTES = 60;
+
 /** LiveKit states: off (voice not set up), incomplete (some of URL, key, secret), unknown (not probed yet),
  * ok, unauthorised (key or secret refused), unreachable (no answer or a server error). */
 export const LIVEKIT_STATES = Object.freeze(['off', 'incomplete', 'unknown', 'ok', 'unauthorised', 'unreachable']);
@@ -25,16 +28,50 @@ const DEGRADED = Object.freeze(['incomplete', 'unauthorised', 'unreachable']);
  * @param {Object} log Logger (src/log.js).
  * @param {function(): number} now Clock in ms.
  * @param {number} [windowms]
- * @returns {{report: function(string, string): void}}
+ * @returns {{report: function(string, string): void, recent: function(): {minutes: number, total: number, reasons: Object}}}
  */
 export const createRefusalLog = (log, now, windowms = REFUSAL_WINDOW_MS) => {
     /** @type {Map<string, {at: number, suppressed: number}>} */
     const seen = new Map();
+    /** @type {Map<number, Map<string, number>>} Counts per minute (key: unix minute), at most RECENT_MINUTES kept. */
+    const minutes = new Map();
+    const count = (why, time) => {
+        const minute = Math.floor(time / 60000);
+        for (const key of minutes.keys()) {
+            if (key <= minute - RECENT_MINUTES) {
+                minutes.delete(key);
+            }
+        }
+        const counts = minutes.get(minute) || new Map();
+        counts.set(why, (counts.get(why) || 0) + 1);
+        minutes.set(minute, counts);
+    };
     return Object.freeze({
+        /**
+         * Refusals of the last RECENT_MINUTES minutes (the current minute and the 59 before it), for the admin
+         * challenge: counts per reason, nonzero only, for the whole service (all sites). Kept in memory only.
+         *
+         * @returns {{minutes: number, total: number, reasons: Object<string, number>}}
+         */
+        recent() {
+            const minute = Math.floor(now() / 60000);
+            const reasons = {};
+            let total = 0;
+            for (const [key, counts] of minutes) {
+                if (key > minute - RECENT_MINUTES && key <= minute) {
+                    for (const [why, n] of counts) {
+                        reasons[why] = (reasons[why] || 0) + n;
+                        total += n;
+                    }
+                }
+            }
+            return {minutes: RECENT_MINUTES, total, reasons};
+        },
         report(event, reason) {
             const why = REFUSAL_REASONS.includes(reason) || reason === 'malformed' ? reason : 'other';
             const key = event + '\n' + why;
             const time = now();
+            count(why, time);
             const entry = seen.get(key);
             if (entry && time - entry.at < windowms) {
                 entry.suppressed += 1;

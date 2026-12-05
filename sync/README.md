@@ -130,6 +130,12 @@ belongs to (`sc`) is the browsers' business; the relay does not read it.
   token's issuer (`new URL(iss).origin`) may open the socket, `refused` when that origin is missing from
   `VRROOM_SYNC_ORIGINS` (the browser would get HTTP 403); `limits` is `{peers, rooms}`, the per-room and
   total room caps (`VRROOM_SYNC_MAX_ROOM_PEERS`, `VRROOM_SYNC_MAX_ROOMS`).
+- `refused` in the challenge answer: `{minutes: 60, total, reasons: {reason: count}}`, the refusals of the last hour
+  (the current minute and the 59 before it) per reason, nonzero reasons only, including those the log left out.
+  The reasons are those of the `join_refused` lines (`src/diagnostics.js` `REFUSAL_REASONS`), plus `malformed`
+  (a joined browser closed after 20 frames its codec refused) and `other`. Counts only: no ids, names, addresses
+  or times. They cover the whole service, so every Moodle site sharing one companion sees the same counts (a refused
+  token cannot be tied to a site). Kept in memory, at most 60 minutes of counters; a restart starts again from zero.
 - `/healthz` answers CORS for allowed origins only (`Access-Control-Allow-Origin` echoed, `Vary: Origin`,
   GET, no credentials; `OPTIONS` answers 204), so a Moodle page can check from the student's own browser
   that the companion is reachable. The challenge and every other path send no CORS headers.

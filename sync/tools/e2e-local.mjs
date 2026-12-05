@@ -182,6 +182,13 @@ const run = async () => {
     check('a wrong secret is refused (4401) and logged as signature', badClose.code === 4401 &&
         reasons.includes('signature'));
     check('another site is refused (HTTP 403) and logged as origin', refusedOrigin && reasons.includes('origin'));
+    const nonce2 = randomBytes(16).toString('hex');
+    const test2 = sign({iss: ISSUER, aud: 'vrroom-sync', vrroom: 'test', v: 1, nonce: nonce2, iat: now(), nbf: now(),
+        exp: now() + 60}, SECRET);
+    const later = await (await fetch(HTTP + '/v1/challenge', {headers: {Authorization: 'Bearer ' + test2}})).json();
+    check('the challenge counts the refusals of the last hour', later.refused && later.refused.minutes === 60 &&
+        later.refused.reasons.signature === 1 && later.refused.reasons.origin === 1 && later.refused.total === 2,
+        JSON.stringify(later.refused));
     const text = JSON.stringify(logs);
     check('no names or ids in the log', ![ANA, BEN, ROOM, 'Ana', 'Ben'].some((value) => text.includes(value)));
 };

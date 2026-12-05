@@ -150,6 +150,7 @@ export const createServer = (config, options = {}) => {
             const counts = rooms.counts();
             return Object.assign(status(), {rooms: counts.rooms, peers: counts.peers});
         },
+        refused: () => refusals.recent(),
     });
     const sessions = new Set();
     const closes = new Map();

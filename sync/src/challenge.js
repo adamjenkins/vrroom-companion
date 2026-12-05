@@ -30,14 +30,16 @@ export const challengeMac = (secret, nonce, iss, ts) =>
  * Create the challenge handler.
  *
  * @param {{secret: string, issuers: string[], origins?: string[], maxRoomPeers?: number, maxRooms?: number}} config
- * @param {{now?: function(): number, livekitadmin?: boolean, status?: function(): Object}} options now in
- *     ms; status gives the service status for the answer ({livekit, uptime, rooms, peers}).
+ * @param {{now?: function(): number, livekitadmin?: boolean, status?: function(): Object, refused?: function(): Object}}
+ *     options now in ms; status gives the service status for the answer ({livekit, uptime, rooms, peers}); refused
+ *     the refusals of the last hour ({minutes, total, reasons}, src/diagnostics.js), left out when not given.
  * @returns {function(Object): {status: number, body: Object}} Takes the HTTP request.
  */
 export const createChallengeHandler = (config, options = {}) => {
     const now = options.now || Date.now;
     const livekitadmin = !!options.livekitadmin;
     const status = typeof options.status === 'function' ? options.status : () => ({livekit: 'off', uptime: 0});
+    const refused = typeof options.refused === 'function' ? options.refused : null;
     const bucket = createBucket(CHALLENGE_LIMIT.rate, CHALLENGE_LIMIT.burst, now());
     return (req) => {
         const time = now();
@@ -71,6 +73,7 @@ export const createChallengeHandler = (config, options = {}) => {
                 status: status(),
                 origin: origins.includes(new URL(iss).origin) ? 'allowed' : 'refused',
                 limits: {peers: config.maxRoomPeers || 0, rooms: config.maxRooms || 0},
+                ...(refused ? {refused: refused()} : {}),
                 mac: challengeMac(config.secret, nonce, iss, seconds),
             },
         };

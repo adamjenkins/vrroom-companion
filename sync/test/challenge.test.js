@@ -78,8 +78,9 @@ describe('challenge over HTTP', () => {
         assert.ok(Number.isInteger(body.status.uptime) && body.status.uptime >= 0);
         assert.equal(body.origin, 'allowed');
         assert.deepEqual(body.limits, {peers: 50, rooms: 1000});
+        assert.deepEqual(body.refused, {minutes: 60, total: 0, reasons: {}});
         assert.deepEqual(Object.keys(body).sort(), ['features', 'limits', 'livekitadmin', 'mac', 'nonce', 'origin', 'protocol',
-            'service', 'status', 'ts', 'version']);
+            'refused', 'service', 'status', 'ts', 'version']);
     });
 
     test('the MAC uses the issuer without its trailing slash', async () => {
