@@ -190,6 +190,7 @@ if [[ ${START} -eq 1 ]]; then
         systemctl --user daemon-reload
         # shellcheck disable=SC2086
         systemctl --user restart ${units}
+        # shellcheck disable=SC2016 # "$USER" is printed for the reader to type.
         printf 'Started: %s. Keep them running after you log out: loginctl enable-linger "$USER"\n' "${units}"
     else
         if [[ ${VOICE} -eq 1 ]]; then
