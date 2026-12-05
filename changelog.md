@@ -18,6 +18,17 @@ All notable changes to this stack are documented here. The format follows
   may come in parts (`pt`). Re-synced again (2026-12-02): only the description of `f` changed (it now marks the last
   message of a full snapshot, alone or with its last bodies); what the codec accepts is unchanged. mod_vrroom's
   browsers now send at most 20 world messages a second (2 a turn), under the `world` bucket's 30.
+- The admin challenge answer gains `refused: {minutes: 60, total, reasons}`: the refusals of the last hour per reason
+  (nonzero only), counted by `createRefusalLog().recent()` in `src/diagnostics.js` at every `report()`, including
+  those the log suppresses, in per-minute counters kept for 60 minutes. Service-wide (all issuers), counts only.
+  Agreed with vrroomruntime_companion (2026-12-05). Tests: `test/diagnostics.test.js`, `test/challenge.test.js`;
+  the e2e script checks it after its two refused joins.
+- `scripts/setup.sh`: one-command setup (asks or takes `--moodle`, `--ip`; `--compose`, `--no-voice`, `--start`,
+  `--show`, `--yes`). Runs `gen-secrets.sh`, sets `VRROOM_SYNC_ISSUERS`, `VRROOM_SYNC_ORIGINS` (the issuers'
+  origins), `LIVEKIT_NODE_IP` (or empties `LIVEKIT_API_URL` without voice), loads the Podman secrets, renders
+  LiveKit's configuration and copies the Quadlet units; starts nothing without `--start`; prints secrets only with
+  `--show`; copies an existing `.env` to `.env.backup-<date>-<time>` (mode 600) first. Test: `test/setup.test.js`
+  (a throw-away copy with fake podman and systemctl).
 
 ### Changed
 
@@ -32,6 +43,9 @@ All notable changes to this stack are documented here. The format follows
 
 ### Fixed
 
+- Security: `ws` 8.22.0 → 8.23.1 (`sync/package.json`, `package-lock.json`): GHSA-37g9-w4hg-h9qr (high), memory
+  exhaustion through unbounded automatic pong replies (ws 8.0.0 - 8.22.2), found by `npm audit` on 2026-12-05.
+  Test: `test/dependencies.test.js` keeps the installed and declared versions at 8.23.1 or later.
 - A world message relayed to the whole room skips any receiver with more than `SKIP_BUFFERED` (256 KB) unsent, as
   pose ticks do (`rooms.relayWorld()`). Before, the per-sender `world` bucket still let several senders fill a slow
   receiver's buffer to `MAX_BUFFERED` (4 MB), and it was closed with 4008; it now catches up with the scene's next

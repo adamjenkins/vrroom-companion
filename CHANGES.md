@@ -10,11 +10,22 @@ For mod_vrroom 0.2.6.
   so someone who arrives later gets each person's last ordinary state and then the world from the browser running
   it. With an older relay, browsers send no world messages: each visitor's room works on its own and says it is not
   shared. Update the relay to share worlds.
+- **Security: the WebSocket library is updated** (ws 8.22.0 → 8.23.1). The older one could be made to use up the
+  server's memory by a client that sends pings and never reads the replies (advisory GHSA-37g9-w4hg-h9qr, high).
+  Rebuild the image.
 - **A slow link misses world messages instead of being dropped.** Someone whose connection has fallen behind (more
   than 256 KB waiting) is skipped for world messages, as for poses, and catches up with the next full snapshot, so
   a busy shared world no longer closes their connection as too slow.
 - **The same image on every rebuild.** The image is built on one fixed Node.js release (22.23.5 on Alpine 3.25)
   instead of whatever `node:22-alpine` was that day.
+- **Refused connections of the last hour, for Moodle.** Moodle's connection test is told how many connections the
+  companion turned away in the last hour, and why (wrong secret, site not allowed, clocks, full room and so on), so
+  the admin page and the teachers' check can say so without anyone reading the server log. Counts only, for all the
+  sites that share the companion; they start again from zero when it restarts. Needs vrroomruntime_companion with
+  the matching display.
+- **Set up with one command.** `scripts/setup.sh` asks Moodle's address and this host's IP address, then writes the
+  settings and secrets, prepares the voice server and installs the services; `--start` also starts them. It
+  prints what to enter in Moodle, and backs up an existing `.env` before changing it.
 - **LiveKit 1.13.11.** The voice server image moves from v1.13.9 to v1.13.11 (two patch releases). If your `.env`
   sets `LIVEKIT_TAG`, change it too. Voice has not yet been tried end to end with a browser.
 
