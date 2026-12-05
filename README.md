@@ -35,6 +35,7 @@ Moodle ── admin connection test ──► /healthz, /v1/challenge, LiveKit
 
 - [Requirements](#requirements)
 - [Ports and firewall](#ports-and-firewall)
+- [Quick setup](#quick-setup)
 - [Install with rootless Podman and Quadlet](#install-with-rootless-podman-and-quadlet)
 - [Install with podman compose](#install-with-podman-compose)
 - [Install with Docker](#install-with-docker)
@@ -95,6 +96,36 @@ sudo firewall-cmd --reload
 
 If the host is behind NAT, forward 7881/tcp and the UDP range to it, and set `LIVEKIT_NODE_IP` to
 the **public** address.
+
+## Quick setup
+
+One command does the steps of the next sections up to starting the services:
+
+```sh
+git clone <this repository> vrroom-companion
+cd vrroom-companion
+scripts/setup.sh            # asks Moodle's address and this host's IP address
+scripts/setup.sh --start    # the same, then builds the image and starts the services
+```
+
+It writes `.env` with fresh secrets and your answers (`VRROOM_SYNC_ISSUERS`, `VRROOM_SYNC_ORIGINS` from the same
+addresses, `LIVEKIT_NODE_IP`), loads the secrets into Podman, renders LiveKit's configuration and installs the
+Quadlet units, then prints the firewall ports, the reverse proxy to set up and what to enter in Moodle. Options:
+
+| Option | Meaning |
+|---|---|
+| `--moodle URL[,URL]` | Moodle's address (`wwwroot`), several comma-separated; asked when not given |
+| `--ip ADDRESS` | The IP address browsers use to reach this host (behind NAT: the public one); asked when not given, this host's own address offered |
+| `--compose` | Set up for `podman compose` instead of the Quadlet units |
+| `--no-voice` | Rooms without voice: LiveKit is not set up or started |
+| `--start` | Also build the image and start the services; without it nothing is started |
+| `--show` | Print the secrets to copy into Moodle; off by default |
+| `--yes` | Ask nothing: anything missing is an error (for scripts) |
+
+Run it again at any time: the secrets already in `.env` are kept and only the given values change. **Before it
+changes an existing `.env` it copies it to `.env.backup-<date>-<time>`** (mode 600, git-ignored), so a value edited
+by hand is never lost. It contacts no network service unless `--start` builds and pulls the images. With Docker,
+use the steps of [Install with Docker](#install-with-docker).
 
 ## Install with rootless Podman and Quadlet
 
@@ -334,7 +365,9 @@ To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image
   The answer is always HTTP 200 while the service runs. Moodle's connection test receives the same status,
   plus the number of rooms and people, in the authenticated challenge answer, and two pre-flight keys:
   `origin` (`allowed`, or `refused` when Moodle's address is missing from `VRROOM_SYNC_ORIGINS`, so
-  browsers would be turned away) and `limits` (the largest room and the number of rooms). Pages of an
+  browsers would be turned away) and `limits` (the largest room and the number of rooms), and the
+  connections refused in the last hour, counted per reason (`refused`, below; for all the sites that share this
+  companion, since a refused connection cannot be tied to one site). Pages of an
   allowed site may also read `/healthz` from the student's browser (CORS), to tell whether the
   companion can be reached from that network.
 - **Refused connections:** each refusal writes a `join_refused` warning with a `reason` (at most once a
