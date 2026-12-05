@@ -13,12 +13,16 @@
  * (30 per second, burst 60). Every frame also takes from `all`, which was 40/s for poses (20/s) and states:
  * it is 80/s, burst 160, so that poses at 20/s, world messages at 30/s, states, pings and auth all fit
  * with room to spare.
+ *
+ * A state that carries a new poke ("poke1": its pk.n differs from the last poke relayed from that session) also takes
+ * from `poke` (4 per second, burst 4); when it is empty the whole state is dropped, as for any state over its limit.
  */
 export const LIMITS = Object.freeze({
     all: Object.freeze({rate: 80, burst: 160}),
     pose: Object.freeze({rate: 20, burst: 20}),
     state: Object.freeze({rate: 4, burst: 8}),
     world: Object.freeze({rate: 30, burst: 60}),
+    poke: Object.freeze({rate: 4, burst: 4}),
     auth: Object.freeze({rate: 0.1, burst: 1}),
     ping: Object.freeze({rate: 1, burst: 2}),
     op: Object.freeze({rate: 60, burst: 120}),
@@ -87,7 +91,7 @@ export const createAbuseCounter = (limit = ABUSE_DROPS, windowms = ABUSE_WINDOW_
  * The set of per-session buckets.
  *
  * @param {number} now Current time in ms.
- * @returns {{all: Object, pose: Object, state: Object, world: Object, auth: Object, ping: Object, op: Object,
+ * @returns {{all: Object, pose: Object, state: Object, world: Object, poke: Object, auth: Object, ping: Object, op: Object,
  *     replay: Object}}
  */
 export const createSessionLimits = (now) => {

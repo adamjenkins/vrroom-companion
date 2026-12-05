@@ -22,10 +22,12 @@ export const SERVER_VERSION = '0.2.1';
  * carry the move being danced (dn); 'goal1': states may carry the floor point someone walks to (wg); 'world1': a state
  * frame may carry a world message instead ({t: 'w', sc, n, ...}, src/codec.js, at most 1800 bytes: the shared bodies,
  * holds, shared state, characters and intents of a scene), which is relayed to the others (or to `to`) under its own
- * rate limit and never stored as the sender's state, so a late joiner's welcome keeps the last plain state.
+ * rate limit and never stored as the sender's state, so a late joiner's welcome keeps the last plain state; 'fly1':
+ * states may carry how someone flies (fm: 'fly' or 'noclip'); 'poke1': states may carry the last poke someone gave
+ * (pk: target, where, which way, when, counter, bubble), a new one (a new counter) at most 4 a second (LIMITS.poke).
  */
 export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
-    'world1']);
+    'world1', 'fly1', 'poke1']);
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;

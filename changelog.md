@@ -18,6 +18,11 @@ All notable changes to this stack are documented here. The format follows
   may come in parts (`pt`). Re-synced again (2026-12-02): only the description of `f` changed (it now marks the last
   message of a full snapshot, alone or with its last bodies); what the codec accepts is unchanged. mod_vrroom's
   browsers now send at most 20 world messages a second (2 a turn), under the `world` bucket's 30.
+- Features `fly1` and `poke1`: the state keys `fm` ('fly' | 'noclip') and `pk` ({p, at, d, s, n, b}: target, hit point
+  within ±3 m, unit push direction, sender time in ms, counter, bubble -1..9), from the re-synced codec copy
+  (mod_vrroom `live/codec.js`, 2026-12-05). A state with a new `pk.n` also takes from a new `poke` bucket (4 per
+  second, burst 4; `Session.lastPoke`), else it is dropped. `FEATURES` gains `'fly1'`, `'poke1'`. Tests:
+  `test/fly.test.js`.
 - The admin challenge answer gains `refused: {minutes: 60, total, reasons}`: the refusals of the last hour per reason
   (nonzero only), counted by `createRefusalLog().recent()` in `src/diagnostics.js` at every `report()`, including
   those the log suppresses, in per-minute counters kept for 60 minutes. Service-wide (all issuers), counts only.

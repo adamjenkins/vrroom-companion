@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-02, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1 and world1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-05, hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1 and poke1).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -397,7 +397,8 @@ const buildState = (message) => {
     }
     // Raised hands ("floor1"): hd while this person's hand is up. Keys in the order they have always been sent.
     const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
-        qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg)};
+        qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
+        pk: statePoke(message.pk)};
     Object.keys(optional).forEach((key) => {
         if (optional[key]) {
             built[key] = optional[key];
@@ -463,6 +464,47 @@ const stateDance = (dn) => (isObject(dn) && typeof dn.m === 'string' && MOVE_NAM
  */
 const stateGoal = (wg) => (isObject(wg) && Number.isFinite(wg.x) && Number.isFinite(wg.z) && Math.abs(wg.x) <= 10000
     && Math.abs(wg.z) <= 10000 ? {x: Math.round(wg.x * 100) / 100, z: Math.round(wg.z * 100) / 100} : null);
+
+/**
+ * How this person flies ("fly1", 0.2.6), or null on the ground: 'fly' (walls stop them) or 'noclip' (through walls),
+ * the viewer's movement states, so the others can show it (VR avatar's cape and ghost).
+ *
+ * @param {*} fm
+ * @returns {string|null}
+ */
+const stateFlight = (fm) => (fm === 'fly' || fm === 'noclip' ? fm : null);
+
+/** @var {RegExp} A poke's target: a peer id, or "c:" and a room character's id. */
+const POKE_TARGET = /^(?:[A-Za-z0-9_-]{1,64}|c:[A-Za-z0-9_.-]{1,64})$/;
+
+/**
+ * A vector of three finite numbers, each within ±limit, rounded to cm (a unit vector to 0.01), or null.
+ *
+ * @param {*} v
+ * @param {number} limit
+ * @returns {number[]|null}
+ */
+const vectorWithin = (v, limit) => (Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n)
+    && Math.abs(n) <= limit) ? v.map((n) => Math.round(n * 100) / 100) : null);
+
+/**
+ * The last poke this person gave ("poke1", 0.2.6; VR avatar's poke), or null: its target (p: a peer id, or "c:" and a
+ * room character's id), where it hit (at, m, relative to the target's feet, within 3 m), the way it pushed (d, a unit
+ * vector), when on the sender's clock (s, ms), a counter (n, so the same poke twice is two) and the bubble shown (b,
+ * -1 for none, else 0 to 9).
+ *
+ * @param {*} pk
+ * @returns {Object|null}
+ */
+const statePoke = (pk) => {
+    if (!isObject(pk) || typeof pk.p !== 'string' || !POKE_TARGET.test(pk.p) || !Number.isFinite(pk.s) || pk.s <= 0
+            || pk.s >= 1e14 || !intWithin(pk.n, 0, 2147483647) || !intWithin(pk.b, -1, 9)) {
+        return null;
+    }
+    const at = vectorWithin(pk.at, 3);
+    const d = vectorWithin(pk.d, 1);
+    return at && d ? {p: pk.p, at: at, d: d, s: Math.round(pk.s), n: pk.n, b: pk.b} : null;
+};
 
 /**
  * Check the exhibit records of a state ("exhibit1"): keep the valid ones, rounded.
@@ -754,6 +796,14 @@ export const encode = (channel, message) => {
             text = JSON.stringify(built);
         }
     }
+    // Still too large (every id at its longest): the poke goes ("poke1", passing), then the last exhibit record, rather
+    // than the whole state.
+    ['pk', 'ex'].forEach((key) => {
+        if (channel === 'state' && built[key] && byteLength(text) > LIMITS.state) {
+            delete built[key];
+            text = JSON.stringify(built);
+        }
+    });
     const limit = built.t === 'w' ? LIMITS.world : LIMITS[channel];
     return byteLength(text) <= limit ? text : null;
 };

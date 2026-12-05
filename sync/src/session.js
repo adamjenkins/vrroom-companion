@@ -62,6 +62,7 @@ export class Session {
         this.roomid = '';
         this.exp = 0;
         this.seen = null;
+        this.lastPoke = null;
         this.awaitingPong = false;
         this.missedPongs = 0;
         this.done = false;
@@ -412,6 +413,14 @@ export class Session {
         const world = message.t === 'w';
         if (!(world ? this.limits.world : this.limits.state).take(now)) {
             return;
+        }
+        // A new poke (poke1) also takes from the poke bucket; the counter of the last one relayed tells new from old.
+        const poke = !world && message.pk ? message.pk.n : null;
+        if (poke !== null && poke !== this.lastPoke && !this.limits.poke.take(now)) {
+            return;
+        }
+        if (poke !== null) {
+            this.lastPoke = poke;
         }
         this.malformed = 0;
         if (to) {

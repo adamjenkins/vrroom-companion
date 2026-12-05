@@ -13,6 +13,9 @@ For mod_vrroom 0.2.6.
 - **Security: the WebSocket library is updated** (ws 8.22.0 → 8.23.1). The older one could be made to use up the
   server's memory by a client that sends pings and never reads the replies (advisory GHSA-37g9-w4hg-h9qr, high).
   Rebuild the image.
+- **Flying and poking seen by others.** `vrroom-sync` passes on how someone flies (on the ground, flying, or flying
+  through walls; feature `fly1`) and the last poke they gave (who, where, which way; feature `poke1`), so others
+  see it. A new poke is passed on at most 4 times a second per person. Needs mod_vrroom with the same features.
 - **A slow link misses world messages instead of being dropped.** Someone whose connection has fallen behind (more
   than 256 KB waiting) is skipped for world messages, as for poses, and catches up with the next full snapshot, so
   a busy shared world no longer closes their connection as too slow.

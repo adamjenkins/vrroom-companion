@@ -93,6 +93,17 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
 `features` (`hands1` among them) so that browsers and Moodle can tell whether gestures are relayed; the full list is
 `FEATURES` in `src/protocol.js`.
 
+## Flying and poking (features `fly1`, `poke1`)
+
+A plain state may carry `fm`, how someone flies (`'fly'`, stopped by walls, or `'noclip'`, through them; left out on
+the ground), and `pk`, the last poke they gave: `{p, at, d, s, n, b}` (`src/codec.js` `statePoke`: the target, a
+peer id or `c:` and a room character's id; where it hit, within 3 m of the target's feet; the push direction, a unit
+vector; when, on the sender's clock in ms; a counter; the bubble shown, -1 to 9). Both are stored and relayed like the
+rest of the state. A state whose `pk.n` differs from the last one relayed from that connection is a new poke and also
+takes from the `poke` bucket, 4 a second (burst 4); over it, the whole state is dropped. Anything outside these bounds
+is left out by the codec. An older relay leaves both out, so browsers send them only when `welcome.features` lists
+`fly1` / `poke1`.
+
 ## Shared worlds (feature `world1`)
 
 A `state` frame may carry a world message instead of a state: `d` holds `{t: 'w', sc, n, f?, aw?, pt?, b?, h?, s?, c?,
