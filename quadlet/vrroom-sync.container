@@ -2,7 +2,7 @@
 # Copyright 2026 Adam Jenkins <adam@wisecat.net>
 # Rootless Podman Quadlet unit for vrroom-sync (copy to ~/.config/containers/systemd/).
 #
-# Needs: the image localhost/vrroom-sync:0.2.1 (podman build -t localhost/vrroom-sync:0.2.1 sync),
+# Needs: the image localhost/vrroom-sync:0.2.2 (podman build -t localhost/vrroom-sync:0.2.2 sync),
 # the Podman secrets vrroom_sync_secret, vrroom_livekit_api_key and vrroom_livekit_api_secret, and
 # ~/.config/vrroom-companion/vrroom-sync.env (both made by scripts/gen-secrets.sh --podman-secrets).
 # The health check connects to 127.0.0.1 on the port of VRROOM_SYNC_LISTEN, so keep the listen
@@ -14,7 +14,7 @@ Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=localhost/vrroom-sync:0.2.1
+Image=localhost/vrroom-sync:0.2.2
 ContainerName=vrroom-sync
 Network=host
 EnvironmentFile=%h/.config/vrroom-companion/vrroom-sync.env

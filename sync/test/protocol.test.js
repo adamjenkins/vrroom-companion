@@ -77,7 +77,7 @@ test('server frame builders', () => {
     assert.deepEqual(JSON.parse(Protocol.welcome({self, max: 50, peers: [other], exp: 123, posehz: 15})), {
         t: 'welcome',
         protocol: 1,
-        server: '0.2.1',
+        server: '0.2.2',
         self: {p: peerId(1), name: 'Sam', kind: 'attempt'},
         room: {max: 50},
         peers: [{p: peerId(2), name: 'Kim', kind: 'preview', s: STATE}],

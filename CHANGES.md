@@ -1,8 +1,8 @@
 # Changes
 
-## Unreleased
+## 0.2.2 (2026-12-06)
 
-For mod_vrroom 0.2.6.
+For mod_vrroom 0.2.6 (image `localhost/vrroom-sync:0.2.2`). No GitHub issues or pull requests since 0.2.1, so no reporters to credit.
 
 - **Shared worlds in live rooms.** `vrroom-sync` passes on world messages (feature `world1`): the things people pick
   up, throw and put down, who holds what, switches and doors, and the room's characters, sent by the browser that

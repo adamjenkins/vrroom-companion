@@ -64,7 +64,7 @@ describe('challenge over HTTP', () => {
         assert.equal(headers.get('cache-control'), 'no-store');
         assert.equal(body.service, 'vrroom-sync');
         assert.equal(body.protocol, 1);
-        assert.equal(body.version, '0.2.1');
+        assert.equal(body.version, '0.2.2');
         assert.equal(body.nonce, nonce);
         assert.equal(body.livekitadmin, false);
         assert.ok(body.ts >= start && body.ts <= seconds());

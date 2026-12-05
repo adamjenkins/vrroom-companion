@@ -168,7 +168,7 @@ Run everything as the ordinary user that will own the services (not root).
 6. Build the `vrroom-sync` image and pull LiveKit:
 
    ```sh
-   podman build -t localhost/vrroom-sync:0.2.1 sync
+   podman build -t localhost/vrroom-sync:0.2.2 sync
    podman pull docker.io/livekit/livekit-server:v1.13.11
    ```
 
@@ -343,7 +343,7 @@ room at that moment are reconnected automatically.
 ```sh
 git pull
 # Quadlet
-podman build -t localhost/vrroom-sync:0.2.1 sync     # the tag of the new version, see quadlet/vrroom-sync.container
+podman build -t localhost/vrroom-sync:0.2.2 sync     # the tag of the new version, see quadlet/vrroom-sync.container
 cp quadlet/*.container ~/.config/containers/systemd/ && systemctl --user daemon-reload
 systemctl --user restart vrroom-sync vrroom-livekit
 # compose
@@ -357,7 +357,7 @@ To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image
 
 - **Health:** `curl -s http://127.0.0.1:8090/healthz` on the host, and
   `https://companion.example.org/healthz` from outside, answer for example
-  `{"status":"ok","service":"vrroom-sync","protocol":1,"version":"0.2.1","features":["hands1","seats1","slides1","actors1","exhibit1","floor1","dance1","goal1","world1","fly1","poke1","follow1","message1","moderate1","onetoone1","group1"],"livekit":"ok","uptime":3600}`.
+  `{"status":"ok","service":"vrroom-sync","protocol":1,"version":"0.2.2","features":["hands1","seats1","slides1","actors1","exhibit1","floor1","dance1","goal1","world1","fly1","poke1","follow1","message1","moderate1","onetoone1","group1"],"livekit":"ok","uptime":3600}`.
   `livekit` is `off` (voice not set up), `incomplete` (only some of `LIVEKIT_API_URL`, `LIVEKIT_API_KEY`,
   `LIVEKIT_API_SECRET` set), `unknown` (not checked yet), `ok`, `unauthorised` (LiveKit refuses the key or
   secret) or `unreachable` (no answer). vrroom-sync asks LiveKit once a minute. `status` is `degraded` when

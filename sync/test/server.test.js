@@ -22,7 +22,7 @@ describe('HTTP', () => {
         const body = await response.json();
         assert.ok(Number.isInteger(body.uptime) && body.uptime >= 0);
         delete body.uptime;
-        assert.deepEqual(body, {status: 'ok', service: 'vrroom-sync', protocol: 1, version: '0.2.1', features: ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1', 'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1', 'onetoone1', 'group1'],
+        assert.deepEqual(body, {status: 'ok', service: 'vrroom-sync', protocol: 1, version: '0.2.2', features: ['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1', 'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1', 'onetoone1', 'group1'],
             livekit: 'off'});
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assert.match(response.headers.get('content-type'), /^application\/json/);
@@ -57,7 +57,7 @@ describe('HTTP', () => {
     test('the listening line carries no address', () => {
         const line = server.lines.map((text) => JSON.parse(text)).find((entry) => entry.event === 'listening');
         assert.equal(line.port, server.port);
-        assert.equal(line.version, '0.2.1');
+        assert.equal(line.version, '0.2.2');
         assert.equal(Object.hasOwn(line, 'host'), false);
     });
 });
