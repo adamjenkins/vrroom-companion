@@ -8,5 +8,5 @@
   "main": "src/server.js",
   "engines": {"node": ">=22"},
   "scripts": {"start": "node src/server.js", "test": "node --test test/*.test.js"},
-  "dependencies": {"ws": "8.22.0"}
+  "dependencies": {"ws": "8.23.1"}
 }
