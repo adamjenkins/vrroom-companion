@@ -13,6 +13,8 @@ For mod_vrroom 0.2.6.
 - **A slow link misses world messages instead of being dropped.** Someone whose connection has fallen behind (more
   than 256 KB waiting) is skipped for world messages, as for poses, and catches up with the next full snapshot, so
   a busy shared world no longer closes their connection as too slow.
+- **The same image on every rebuild.** The image is built on one fixed Node.js release (22.23.5 on Alpine 3.25)
+  instead of whatever `node:22-alpine` was that day.
 
 ## 0.2.1 (2026-11-29)
 

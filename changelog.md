@@ -25,6 +25,8 @@ All notable changes to this stack are documented here. The format follows
   (4 per second, burst 8, unchanged); the bucket is chosen after decoding, so a state frame is now decoded before its
   bucket is taken. The all-frames bucket is raised from 40 per second (burst 80) to 80 per second (burst 160) so that
   poses (20/s) and world messages (30/s) fit together.
+- The image's Node.js base is pinned to `node:22.23.5-alpine3.25` (`sync/Containerfile`; was the moving tag
+  `node:22-alpine`), so that a rebuild gives the same base until it is moved up on purpose.
 
 ### Fixed
 

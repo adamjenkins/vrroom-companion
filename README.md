@@ -408,5 +408,5 @@ Reconnection waits 1, 2, 4, 8, then 15 seconds between attempts and gives up aft
   configuration template follows LiveKit's documented configuration format.
 - **ws** (the WebSocket library of vrroom-sync) is under the **MIT** licence and installed from npm
   when the image is built (exact version in `sync/package-lock.json`).
-- The `node:22-alpine` base image contains Node.js (MIT) and Alpine Linux packages under their own
+- The `node:22.23.5-alpine3.25` base image contains Node.js (MIT) and Alpine Linux packages under their own
   licences.

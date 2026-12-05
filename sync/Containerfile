@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Adam Jenkins <adam@wisecat.net>
 # Image of the vrroom-sync room sync service (build: podman build -t localhost/vrroom-sync:0.2.1 sync).
-ARG NODE_IMAGE=docker.io/library/node:22-alpine
+# Pinned to one Node.js and Alpine release, so that a rebuild gives the same base; move it up on purpose
+# (newer tags: https://hub.docker.com/_/node). Another base for one build: --build-arg NODE_IMAGE=...
+ARG NODE_IMAGE=docker.io/library/node:22.23.5-alpine3.25
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
