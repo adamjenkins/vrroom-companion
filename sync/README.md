@@ -102,6 +102,9 @@ the shared bodies, holds, shared state, characters and intents), at most 1800 by
 The relay checks and rebuilds it with the codec like any state, then:
 
 - relays it at once to everyone else in the room, or only to `to` when the frame names a peer;
+- leaves out, in a relay to everyone, anyone whose link has more than 256 KB waiting, as for pose ticks: a link that
+  falls behind is not then closed as slow (4008), and the next full snapshot from the browser running the scene
+  brings it up to date;
 - **never stores it**: the sender's stored state, sent to late joiners in `welcome`, stays its last plain state, and
   the extensions' `stateChanged` hook does not run;
 - takes it from its own rate bucket, 30 per second (burst 60), not the 4-per-second state bucket. The all-frames

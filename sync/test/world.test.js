@@ -8,7 +8,7 @@ import {LIMITS as CODEC_LIMITS, decode, encode} from '../src/codec.js';
 import {createLog} from '../src/log.js';
 import {FEATURES, MAX_DATA, MAX_FRAME} from '../src/protocol.js';
 import {LIMITS} from '../src/ratelimit.js';
-import {Rooms} from '../src/rooms.js';
+import {Rooms, SKIP_BUFFERED} from '../src/rooms.js';
 import {Session} from '../src/session.js';
 import {ISSUER, SECRET, STATE, fakeSocket, makeToken, peerId, seconds} from './helpers.js';
 
@@ -80,6 +80,26 @@ test('a world message is relayed to the others, not to the sender', () => {
     assert.deepEqual(states(c.ws), [{t: 'state', p: peerId(1), d: WORLD}]);
     assert.equal(states(a.ws).length, 0);
     assert.equal(a.session.malformed, 0);
+});
+
+test('a receiver that has fallen behind skips world messages instead of being closed as slow', () => {
+    const now = Date.now();
+    const rooms = makeRooms();
+    const a = joined(rooms, 1, now);
+    const b = joined(rooms, 2, now);
+    const c = joined(rooms, 3, now);
+    // b's link is backed up past the pose-skip mark; c is fine.
+    b.ws.bufferedAmount = SKIP_BUFFERED + 1;
+    deliver(a.ws, {t: 'state', d: WORLD});
+    assert.equal(states(b.ws).length, 0);
+    assert.deepEqual(states(c.ws), [{t: 'state', p: peerId(1), d: WORLD}]);
+    // Ordinary states are stored and still go to everyone: a late joiner's welcome would not repeat them.
+    deliver(a.ws, {t: 'state', d: STATE});
+    assert.deepEqual(states(b.ws), [{t: 'state', p: peerId(1), d: STATE}]);
+    // Once b has caught up, world messages reach it again.
+    b.ws.bufferedAmount = 0;
+    deliver(a.ws, {t: 'state', d: WORLD});
+    assert.deepEqual(states(b.ws).slice(-1), [{t: 'state', p: peerId(1), d: WORLD}]);
 });
 
 test('a world message with to goes to that peer only', () => {

@@ -330,12 +330,22 @@ export class Rooms {
      * Relay a world message ("world1") to the others of the room at once, without storing it: the peer's stored
      * state (sent to late joiners in welcome) stays the last plain state, and no stateChanged hook runs.
      *
+     * A receiver with more than SKIP_BUFFERED bytes waiting skips it, as it skips pose ticks: world messages can
+     * add up to 30 a second from each sender, and a link that falls behind would otherwise reach MAX_BUFFERED and
+     * be closed as slow. The browser running the scene sends a full snapshot every few seconds, so a receiver that
+     * skipped some catches up with the next one.
+     *
      * @param {Object} room
      * @param {Object} peer Sender.
      * @param {string} world Codec string of a world message.
      */
     relayWorld(room, peer, world) {
-        this.broadcast(room, Protocol.state(peer.sub, world), peer.sub);
+        const frame = Protocol.state(peer.sub, world);
+        for (const other of room.peers.values()) {
+            if (other !== peer && other.session && !(Number(other.session.bufferedAmount) > SKIP_BUFFERED)) {
+                other.session.send(frame);
+            }
+        }
     }
 
     /**

@@ -26,6 +26,14 @@ All notable changes to this stack are documented here. The format follows
   bucket is taken. The all-frames bucket is raised from 40 per second (burst 80) to 80 per second (burst 160) so that
   poses (20/s) and world messages (30/s) fit together.
 
+### Fixed
+
+- A world message relayed to the whole room skips any receiver with more than `SKIP_BUFFERED` (256 KB) unsent, as
+  pose ticks do (`rooms.relayWorld()`). Before, the per-sender `world` bucket still let several senders fill a slow
+  receiver's buffer to `MAX_BUFFERED` (4 MB), and it was closed with 4008; it now catches up with the scene's next
+  full snapshot. Directed (`to`) world messages and plain states are not skipped. Test: `test/world.test.js`
+  ("a receiver that has fallen behind skips world messages").
+
 ## [0.2.1] - 2026-11-29
 
 ### Added

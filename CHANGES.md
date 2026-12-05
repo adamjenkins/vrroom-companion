@@ -10,6 +10,9 @@ For mod_vrroom 0.2.6.
   so someone who arrives later gets each person's last ordinary state and then the world from the browser running
   it. With an older relay, browsers send no world messages: each visitor's room works on its own and says it is not
   shared. Update the relay to share worlds.
+- **A slow link misses world messages instead of being dropped.** Someone whose connection has fallen behind (more
+  than 256 KB waiting) is skipped for world messages, as for poses, and catches up with the next full snapshot, so
+  a busy shared world no longer closes their connection as too slow.
 
 ## 0.2.1 (2026-11-29)
 
