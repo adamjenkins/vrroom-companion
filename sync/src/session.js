@@ -71,6 +71,8 @@ export class Session {
         this.lastPoke = null;
         /** Whether this session's join token asked for presence receipts (present1, opt-in per session). */
         this.receipts = false;
+        /** Whether this session's join token asked for let-throughs (rule1, opt-in per session). */
+        this.rules = false;
         /** When the next presence receipt is due (ms), set when the session joins. */
         this.presentDue = 0;
         this.awaitingPong = false;
@@ -350,6 +352,7 @@ export class Session {
         this.exp = claims.exp;
         // Set before admitting: the welcome Rooms sends announces present1 only to a session that asked for it.
         this.receipts = claims.receipts === true;
+        this.rules = claims.rules === true;
         const admitted = this.rooms.admit(this, claims, now);
         if (!admitted.ok) {
             if (admitted.code === CLOSE.REMOVED) {
@@ -441,6 +444,15 @@ export class Session {
             // the sender's room; never stored, never broadcast. One-to-one talk needs the activity's setting.
             this.malformed = 0;
             if (to && message.to === to && (message.t === 'm' || this.peer.onetoone !== false)) {
+                this.rooms.sendStateTo(this.room, this.peer, to, clean);
+            }
+            return;
+        }
+        if (message.t === 'r') {
+            // A let-through (rule1): only from a session that asked for rule1, only to the one person it names, in the
+            // sender's room; never stored, never broadcast.
+            this.malformed = 0;
+            if (this.rules && to && message.to === to) {
                 this.rooms.sendStateTo(this.room, this.peer, to, clean);
             }
             return;

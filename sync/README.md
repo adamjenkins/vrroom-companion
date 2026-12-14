@@ -193,6 +193,19 @@ server frame sent to that peer alone:
 - Receipts are not logged. An older relay ignores the `receipts` claim, sends none and never lists `present1`, so the
   browser forwards nothing and Moodle records no presence.
 
+## House rules' let-throughs (feature `rule1`)
+
+A student at a house rule's role-play place can let someone through the rule's zone (mod_vrroom 0.2.8). In a companion
+room this works as in a built-in mesh room, opt-in per session like `present1`:
+
+- `rule1` is **not** in the global `FEATURES` list. A join token with the claim `rules: true` (vrroomruntime_companion
+  signs it in every join token of a client that knows let-throughs) gets `rule1` in that session's own `welcome`
+  (`RULE_FEATURE`, `src/protocol.js`). A token without it gets the 16 features of before, so a Moodle plugin of 0.2.4 or
+  older, which accepts at most 16, still connects.
+- A let-through (`{t: 'r', do: 'clear', to, r, n}`, the codec's `rule1` message) is relayed only from a session that
+  asked for `rule1`, only to the one person it names and only in the sender's room; never stored, never broadcast
+  (`src/session.js`). The receiving browser checks that the sender stands at the rule's role-play place.
+
 ## Diagnostics
 
 - `join_refused` (warn, `reason`, `suppressed`): a refused connection or hello, at most one line per

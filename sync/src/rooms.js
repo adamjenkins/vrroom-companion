@@ -155,6 +155,8 @@ export class Rooms {
             sculpt: {epoch: room.epoch, seq: room.seq},
             // present1 only for a session whose join token asked for presence receipts (src/session.js).
             receipts: peer.session.receipts === true,
+            // rule1 only for a session whose join token asked for it.
+            rules: peer.session.rules === true,
         }));
     }
 

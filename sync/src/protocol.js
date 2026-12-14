@@ -35,7 +35,8 @@ export const SERVER_VERSION = '0.2.2';
  * 'group1': states may carry the group talk orb the person is in (go), relayed like any other state key; the members'
  * browsers keep the group's audio among them the same way.
  *
- * PRESENT_FEATURE is not in this list: it is announced per session (see below), never in health or the challenge.
+ * PRESENT_FEATURE and RULE_FEATURE are not in this list: they are announced per session (see below), never in health or
+ * the challenge.
  */
 export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
     'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1',
@@ -50,6 +51,15 @@ export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1',
  * the claim sees the 16 features above and no new frame type, so an older client is never broken by it.
  */
 export const PRESENT_FEATURE = 'present1';
+
+/**
+ * 'rule1', opt-in per session: only a session whose verified join token carries rules: true (a Moodle client whose
+ * codec knows let-throughs) gets it added to its own welcome's features. A let-through ({t: 'r', do: 'clear', to,
+ * r, n}) is a state message addressed to one person: relayed only from a session that asked for rule1, only to the
+ * person it names, in the sender's room, never stored or broadcast (src/session.js). The receiving browser checks that
+ * the sender stands at the rule's role-play place. A session without the claim sees the features it saw before.
+ */
+export const RULE_FEATURE = 'rule1';
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
@@ -216,12 +226,14 @@ const peerInfo = (peer) => Object.assign({p: peer.sub, name: peer.name, kind: pe
  * welcome frame.
  *
  * @param {{self: Object, max: number, peers: Object[], exp: number, posehz: number,
- *     sculpt: ({epoch: string, seq: number}|undefined), receipts: (boolean|undefined)}} data self and peers are peer
+ *     sculpt: ({epoch: string, seq: number}|undefined), receipts: (boolean|undefined), rules: (boolean|undefined)}} data
+ *     self and peers are peer
  *     objects ({sub, name, kind, state}); sculpt is the room instance's op epoch and sequence number
- *     (left out of the frame when not given); receipts true adds PRESENT_FEATURE to this welcome's features only.
+ *     (left out of the frame when not given); receipts true adds PRESENT_FEATURE and rules true RULE_FEATURE to this
+ *     welcome's features only.
  * @returns {string}
  */
-export const welcome = ({self, max, peers, exp, posehz, sculpt, receipts}) => {
+export const welcome = ({self, max, peers, exp, posehz, sculpt, receipts, rules}) => {
     const frame = {
         t: 'welcome',
         protocol: PROTOCOL_VERSION,
@@ -231,7 +243,7 @@ export const welcome = ({self, max, peers, exp, posehz, sculpt, receipts}) => {
         peers: peers.map((peer) => Object.assign(peerInfo(peer), {s: peer.state || null})),
         exp,
         posehz,
-        features: receipts === true ? [...FEATURES, PRESENT_FEATURE] : [...FEATURES],
+        features: [...FEATURES, ...(receipts === true ? [PRESENT_FEATURE] : []), ...(rules === true ? [RULE_FEATURE] : [])],
     };
     if (sculpt) {
         frame.sculpt = {epoch: sculpt.epoch, seq: sculpt.seq};

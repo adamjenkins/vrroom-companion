@@ -196,11 +196,12 @@ export const verify = (token, secret, {purpose, issuers, now, maxLifetime}) => {
             // (moderate1) are relayed. teachermute and onetoone are the activity's settings: moderators may mute
             // each other only when teachermute is true; onetoone false turns one-to-one talk off (an older
             // token without it allows them, the setting's default). receipts: a Moodle client that forwards presence
-            // receipts asks for them (present1); anything but true is false, so an older client gets none.
+            // receipts asks for them (present1); anything but true is false, so an older client gets none. rules: a
+            // Moodle client whose codec knows let-throughs asks for rule1, likewise.
             Object.assign(result, {sub: claims.sub, room: claims.room, name: claims.name, kind: claims.kind,
                 max: claims.max, present: claims.present === true, moderate: claims.moderate === true,
                 teachermute: claims.teachermute === true, onetoone: claims.onetoone !== false,
-                receipts: claims.receipts === true});
+                receipts: claims.receipts === true, rules: claims.rules === true});
         } else if (purpose === 'test') {
             if (typeof claims.nonce !== 'string' || !NONCE.test(claims.nonce)) {
                 return fail(UNAUTHORISED, 'claims');
