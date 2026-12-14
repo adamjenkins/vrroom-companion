@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom dc8c28c: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd and the pose's pt).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom 56ab559: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd and rl and the pose's pt).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -41,6 +41,7 @@
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]
  *       [, sl: {s, p}][, ex: [...]]}. cam is there only while the sender's camera is on (older browsers leave
  *       it out, which reads as off). rd: true from a teacher previewing who is ready to drive the room (live/driver).
+ *       rl: the role the sender holds by the server's word (a role id), so the others ask the server again.
  *       sl ("slides1"): the slide the sender last showed on a screen, s the screen
  *       slot's name, p the page 1..MAX_PAGE; anything else is left out.
  *       ex ("exhibit1"): up to MAX_EXHIBITS records of the exhibits the sender last changed, each
@@ -449,7 +450,7 @@ const buildState = (message) => {
         qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
         pk: statePoke(message.pk), fl: isPeerId(message.fl) ? message.fl : null, nf: stateUnfollow(message.nf),
         ot: isPeerId(message.ot) ? message.ot : null, go: isItemId(message.go) ? message.go : null,
-        rd: message.rd === true || null};
+        rd: message.rd === true || null, rl: isItemId(message.rl) ? message.rl : null};
     Object.keys(optional).forEach((key) => {
         if (optional[key]) {
             built[key] = optional[key];
