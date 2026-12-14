@@ -7,6 +7,24 @@ dependency (`ws`), WebSocket subprotocol `vrroom-sync.1` on `/sync`.
 - `test/` — `node --test test/*.test.js` (`npm test`).
 - `extensions/` — the in-process extension point (`extensions/README.md`).
 
+## Before each push: the codec copy
+
+`src/codec.js` is `moodle-mod_vrroom`'s `runtime/builtin/amd/src/live/codec.js` with a three-line header. A field
+added there (a pose's `pt`, a state's `rd`, `rl`, `hc`) is dropped by this relay until the copy is taken again, and
+companion rooms silently lose it. Before each push, and after any mod_vrroom change to that file:
+
+```sh
+cd sync
+# mod_vrroom checked out next to this repo; otherwise also VRROOM_CODEC_ORIGINAL=<path to its live/codec.js>
+VRROOM_CODEC_REQUIRED=1 node --test test/protocol.test.js
+```
+
+`test/protocol.test.js` fails when the copy differs from the original, naming the fields the original reads that the
+copy does not and the first line that differs. Without `VRROOM_CODEC_REQUIRED=1` it is skipped, with the reason, when no
+original is found (the full suite in CI). To take the copy again: keep the first line (update the commit and feature
+list it names), lines 2 and 3, then the original's text unchanged; add a test of the new field through a room
+(`test/pointer.test.js`, `ready.test.js`, `role.test.js`, `helpcarry.test.js` are the pattern).
+
 ## Collaborative sculpting extension
 
 The same protocol version carries the operations of the collaborative making activity
@@ -82,7 +100,7 @@ the mesh and everyone's selection; the relay never reads it.
 
 Poses may carry an optional gesture key `g: [lg, la, rg, ra]` (`src/codec.js`, the same text as
 `moodle-mod_vrroom`'s `runtime/builtin/amd/src/live/codec.js`; `test/protocol.test.js` fails when the two
-differ while both repos are checked out side by side). Per hand: a gesture code (0 open, 1 point, 2 grip,
+differ: "Before each push" above). Per hand: a gesture code (0 open, 1 point, 2 grip,
 3 pinch; any other value reads as 0) and a trigger amount 0..1 with 2 decimals. It is kept only for a
 `vr`, `mr` or `ar` pose with at least one hand; an absent hand's pair is `0, 0`. A `g` that is not a list
 of four is left out, and the pose still counts: a bad `g` never counts as a malformed frame.

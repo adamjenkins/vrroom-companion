@@ -104,16 +104,48 @@ test('constants match the contract', () => {
     });
 });
 
-test('the codec copy is identical to the Phase 3 codec (when the plugin repo is next to this one)', (t) => {
-    const original = fileURLToPath(new URL('../../../moodle-mod_vrroom/runtime/builtin/amd/src/live/codec.js', import.meta.url));
-    if (!existsSync(original)) {
-        t.skip('moodle-mod_vrroom is not checked out next to vrroom-companion');
-        return;
-    }
-    const copy = readFileSync(new URL('../src/codec.js', import.meta.url), 'utf8');
-    const lines = copy.split('\n');
-    assert.match(lines[0], /^\/\/ Copied verbatim from moodle-mod_vrroom /);
-    assert.match(lines[1], /^\/\/ Keep both copies identical/);
-    assert.equal(lines[2], '// SPDX-License-Identifier: GPL-3.0-or-later');
-    assert.equal(lines.slice(3).join('\n'), readFileSync(original, 'utf8'));
-});
+/**
+ * The fields a codec reads from a message (message.<name>), sorted.
+ *
+ * @param {string} text A codec's source.
+ * @returns {string[]}
+ */
+const fieldsRead = (text) => [...new Set([...text.matchAll(/\bmessage\.([A-Za-z_]\w*)/g)].map((m) => m[1]))].sort();
+
+// The codec drift check: the copy must be mod_vrroom's live/codec.js, line for line, so this relay passes on every field
+// the browsers send, under the same rule (a field added there, rl, hc, is otherwise dropped here). The original is
+// VRROOM_CODEC_ORIGINAL (a path), else a moodle-mod_vrroom checkout next to this repo; with neither the check is
+// skipped, or fails when VRROOM_CODEC_REQUIRED=1 (before a push: README, "Before each push").
+test('the codec copy is identical to mod_vrroom\'s live/codec.js (VRROOM_CODEC_ORIGINAL, or a checkout next to this one)',
+    (t) => {
+        const original = process.env.VRROOM_CODEC_ORIGINAL
+            || fileURLToPath(new URL('../../../moodle-mod_vrroom/runtime/builtin/amd/src/live/codec.js', import.meta.url));
+        if (!existsSync(original)) {
+            const why = `no mod_vrroom codec at ${original}: set VRROOM_CODEC_ORIGINAL to its `
+                + 'runtime/builtin/amd/src/live/codec.js, or check moodle-mod_vrroom out next to vrroom-companion';
+            assert.notEqual(process.env.VRROOM_CODEC_REQUIRED, '1', why);
+            t.skip(why);
+            return;
+        }
+        const copy = readFileSync(new URL('../src/codec.js', import.meta.url), 'utf8');
+        const lines = copy.split('\n');
+        assert.match(lines[0], /^\/\/ Copied verbatim from moodle-mod_vrroom /);
+        assert.match(lines[1], /^\/\/ Keep both copies identical/);
+        assert.equal(lines[2], '// SPDX-License-Identifier: GPL-3.0-or-later');
+        const want = readFileSync(original, 'utf8');
+        const have = lines.slice(3).join('\n');
+        if (have === want) {
+            return;
+        }
+        const missing = fieldsRead(want).filter((f) => !fieldsRead(have).includes(f));
+        const a = have.split('\n');
+        const b = want.split('\n');
+        let i = 0;
+        while (i < Math.min(a.length, b.length) && a[i] === b[i]) {
+            i++;
+        }
+        assert.fail(`src/codec.js has drifted from ${original}: `
+            + (missing.length ? `fields it does not read: ${missing.join(', ')}; ` : '')
+            + `first difference at its line ${i + 4}:\n  copy: ${a[i] === undefined ? '(end)' : a[i]}`
+            + `\n  main: ${b[i] === undefined ? '(end)' : b[i]}\nCopy it again (README, "Before each push").`);
+    });
