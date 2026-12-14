@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-14, mod_vrroom 099f044: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1 and rule1).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom dc8c28c: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd and the pose's pt).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -34,10 +34,14 @@
  *       (ACTOR_KEY), x/y/z its feet in room coordinates (|v| <= 1000, 2 decimals), yaw in degrees
  *       (integer, -180..180), st what it does (an integer 0..MAX_ACTOR_STATE, the creature's STATES
  *       index); a bad entry is left out, and so is a with none left.
+ *       Optional pt ("pointer1", rods stage 3): the point a desktop or phone person shows with the pointer, [x, y, z] in
+ *       room coordinates (|v| <= 1000, 3 decimals); kept only when m is '3d' (a headset shows its hand's ray), left
+ *       out when not pointing. Older browsers drop it (a pose is rebuilt from its known keys).
  *       At most 1024 bytes.
  * state {t: 's', m: '3d'|'vr'|'mr'|'ar'|'list', sc: scene id or '', mic: 'off'|'on'|'muted'[, cam: true]
  *       [, sl: {s, p}][, ex: [...]]}. cam is there only while the sender's camera is on (older browsers leave
- *       it out, which reads as off). sl ("slides1"): the slide the sender last showed on a screen, s the screen
+ *       it out, which reads as off). rd: true from a teacher previewing who is ready to drive the room (live/driver).
+ *       sl ("slides1"): the slide the sender last showed on a screen, s the screen
  *       slot's name, p the page 1..MAX_PAGE; anything else is left out.
  *       ex ("exhibit1"): up to MAX_EXHIBITS records of the exhibits the sender last changed, each
  *       {i: the placed exhibit's id, n: the sender's change counter (0..2^31-1), t: [phase, rate, t0] (the
@@ -383,8 +387,21 @@ const buildPose = (message) => {
     if (actors) {
         built.a = actors;
     }
+    const point = checkPoint(message);
+    if (point) {
+        built.pt = point;
+    }
     return built;
 };
+
+/**
+ * The pointer's point of a pose ("pointer1"): [x, y, z] rounded to the millimetre, only from a '3d' sender.
+ *
+ * @param {Object} message The pose message.
+ * @returns {number[]|null}
+ */
+const checkPoint = (message) => (message.m === '3d' && Array.isArray(message.pt) && message.pt.length === 3
+    && message.pt.every((v) => isNumber(v) && Math.abs(v) <= LIMITS.maxcoord) ? message.pt.map((v) => round(v, 1000)) : null);
 
 /**
  * Check the actors of a pose ("actors1"): keep the valid entries, rounded.
@@ -431,7 +448,8 @@ const buildState = (message) => {
     const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
         qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
         pk: statePoke(message.pk), fl: isPeerId(message.fl) ? message.fl : null, nf: stateUnfollow(message.nf),
-        ot: isPeerId(message.ot) ? message.ot : null, go: isItemId(message.go) ? message.go : null};
+        ot: isPeerId(message.ot) ? message.ot : null, go: isItemId(message.go) ? message.go : null,
+        rd: message.rd === true || null};
     Object.keys(optional).forEach((key) => {
         if (optional[key]) {
             built[key] = optional[key];
