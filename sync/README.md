@@ -160,6 +160,39 @@ The relay checks and rebuilds it with the codec like any state, then:
 A world message the codec refuses (also one over 1800 bytes) counts as a malformed frame. Which scene a message
 belongs to (`sc`) is the browsers' business; the relay does not read it.
 
+## Presence receipts (feature `present1`)
+
+Moodle never sees the relay's connections, so the relay vouches for them with **presence receipts**. They are
+**opt-in per session**, so that neither an older Moodle client with this relay nor a newer one with an older relay
+ever sees an error, only no receipts:
+
+- `present1` is **not** in the global `FEATURES` list: `/healthz`, the `/v1/challenge` answer and an ordinary
+  `welcome` list the same 16 features as before.
+- A join token with the claim `receipts: true` (vrroomruntime_companion signs it in every join token of a client that
+  forwards receipts) asks for them. That session's own `welcome` lists `present1` after the 16 (`PRESENT_FEATURE`,
+  `src/protocol.js`), and only that session gets receipts. A token without the claim (or with anything but `true`)
+  gets neither, and no frame type it does not know.
+
+Each such connected peer of kind `attempt` (a student's attempt; a teacher's `preview` gets none) gets a receipt in a
+server frame sent to that peer alone:
+
+| Frame | Meaning |
+|---|---|
+| `{t: 'present', receipt}` | `receipt` is an HS256 JWT signed with the shared secret (`VRROOM_SYNC_SECRET`, the key of the join tokens), header `{typ: 'JWT', alg: 'HS256'}`, claims `{iss, aud: 'vrroom-moodle', vrroom: 'present', sub, room, iat, exp, v: 1}`. |
+
+- `sub` and `room` are the peer id and room id of the verified join token of the room the relay holds the peer in now;
+  `iss` is that token's issuer (the Moodle site; left out when empty); `exp` is `iat + 120`.
+- The first receipt comes about a second after the peer joins (the deadline sweep runs every second, so within about
+  2 s), then one every 30 s (`PRESENT_EVERY_MS`, `src/session.js`) while its connection is open and its join token
+  valid. They stop when the peer leaves, its connection drops, it is replaced or removed, or its token runs out.
+- The browser passes each receipt to Moodle (vrroomruntime_companion's web service
+  `vrroomruntime_companion_present`), which checks the signature, the audience and purpose, the lifetime, that `sub` is
+  the caller's own peer id in that activity and that `room` is a room the caller may join now, then records the
+  person's presence in their attempt at `iat`. Its audience is Moodle's, never the relay's: a receipt is never taken
+  for a join token here (audience `vrroom-sync`, purpose `join`), and a join token never for a receipt there.
+- Receipts are not logged. An older relay ignores the `receipts` claim, sends none and never lists `present1`, so the
+  browser forwards nothing and Moodle records no presence.
+
 ## Diagnostics
 
 - `join_refused` (warn, `reason`, `suppressed`): a refused connection or hello, at most one line per

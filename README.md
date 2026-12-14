@@ -423,7 +423,9 @@ Reconnection waits 1, 2, 4, 8, then 15 seconds between attempts and gives up aft
   up to 50 000 recent sculpting and modelling operations in memory (geometry and selections of it only, each stamped with the sender's
   pseudonymous peer id) so that people who join late can catch up; see
   [sync/README.md](sync/README.md). Nothing is written to disk; everything is gone when the room is
-  empty.
+  empty. Every 30 s it gives each student's browser whose Moodle asked for it a signed presence receipt (the same
+  pseudonymous peer id, the room id and the time; feature `present1`), which the browser passes to Moodle, where the
+  student's attempt records that they were in that room. The relay keeps no record of them.
 - **LiveKit** sees the same peer id and name, the IP address, and the voice while the microphone is
   on. It relays voice and records nothing.
 - **Other participants** see the name, position, state and voice, but **not** the IP address.

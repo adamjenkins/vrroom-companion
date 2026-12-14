@@ -153,6 +153,8 @@ export class Rooms {
             exp,
             posehz: this.poseHz,
             sculpt: {epoch: room.epoch, seq: room.seq},
+            // present1 only for a session whose join token asked for presence receipts (src/session.js).
+            receipts: peer.session.receipts === true,
         }));
     }
 

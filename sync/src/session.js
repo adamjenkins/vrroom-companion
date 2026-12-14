@@ -4,7 +4,7 @@
 // ops and replays), deadlines.
 
 import {decode, encode} from './codec.js';
-import {verify, MAX_LIFETIME} from './jwt.js';
+import {presenceReceipt, verify, MAX_LIFETIME} from './jwt.js';
 import * as Protocol from './protocol.js';
 import {createAbuseCounter, createSessionLimits} from './ratelimit.js';
 import {checkOp} from './sculptcodec.js';
@@ -25,6 +25,12 @@ export const MAX_MALFORMED = 20;
 
 /** Missed WebSocket pongs that end the connection. */
 export const MAX_MISSED_PONGS = 2;
+
+/** A peer of kind 'attempt' gets a presence receipt (present1) this often while connected, in ms. */
+export const PRESENT_EVERY_MS = 30000;
+
+/** Its first receipt comes this long after it joined, in ms (the deadline sweep runs every second, so within ~2 s). */
+export const PRESENT_FIRST_MS = 1000;
 
 /**
  * One client connection.
@@ -63,6 +69,10 @@ export class Session {
         this.exp = 0;
         this.seen = null;
         this.lastPoke = null;
+        /** Whether this session's join token asked for presence receipts (present1, opt-in per session). */
+        this.receipts = false;
+        /** When the next presence receipt is due (ms), set when the session joins. */
+        this.presentDue = 0;
         this.awaitingPong = false;
         this.missedPongs = 0;
         this.done = false;
@@ -130,6 +140,7 @@ export class Session {
         this.peer = peer;
         this.phase = 'joined';
         this.seen = new Map();
+        this.presentDue = this.now() + PRESENT_FIRST_MS;
     }
 
     /**
@@ -337,6 +348,8 @@ export class Session {
         this.sub = claims.sub;
         this.roomid = claims.room;
         this.exp = claims.exp;
+        // Set before admitting: the welcome Rooms sends announces present1 only to a session that asked for it.
+        this.receipts = claims.receipts === true;
         const admitted = this.rooms.admit(this, claims, now);
         if (!admitted.ok) {
             if (admitted.code === CLOSE.REMOVED) {
@@ -497,7 +510,8 @@ export class Session {
     }
 
     /**
-     * Deadlines, checked by the server's sweep: hello timeout and session expiry.
+     * Deadlines, checked by the server's sweep (every second): hello timeout, session expiry and the next presence
+     * receipt (present1).
      *
      * @param {number} now ms
      */
@@ -508,7 +522,29 @@ export class Session {
         }
         if (this.joined && now >= (this.exp + EXPIRY_GRACE) * 1000) {
             this.end(CLOSE.EXPIRED, 'expired');
+            return;
         }
+        this.sendPresence(now);
+    }
+
+    /**
+     * present1: when due, send this peer alone a presence receipt for the room the server really holds it in. Only a
+     * live session whose join token asked for receipts (receipts: true; its welcome listed present1) of a peer of kind
+     * 'attempt' gets one (a teacher's preview none), and only while its join token is valid (not in the grace after
+     * expiry). A session that has left, closed or been replaced is not joined, so the
+     * receipts stop with it; nothing is logged.
+     *
+     * @param {number} now ms
+     */
+    sendPresence(now) {
+        if (!this.receipts || !this.joined || this.peer.kind !== 'attempt' || now < this.presentDue ||
+                Math.floor(now / 1000) >= this.exp) {
+            return;
+        }
+        this.presentDue = now + PRESENT_EVERY_MS;
+        const receipt = presenceReceipt({iss: this.room.iss, sub: this.peer.sub, room: this.room.room,
+            now: Math.floor(now / 1000)}, this.config.secret);
+        this.send(Protocol.present(receipt));
     }
 
     /**

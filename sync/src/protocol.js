@@ -34,10 +34,22 @@ export const SERVER_VERSION = '0.2.2';
  * partners' browsers keep their audio between them with LiveKit's publisher-side subscription permissions;
  * 'group1': states may carry the group talk orb the person is in (go), relayed like any other state key; the members'
  * browsers keep the group's audio among them the same way.
+ *
+ * PRESENT_FEATURE is not in this list: it is announced per session (see below), never in health or the challenge.
  */
 export const FEATURES = Object.freeze(['hands1', 'seats1', 'slides1', 'actors1', 'exhibit1', 'floor1', 'dance1', 'goal1',
     'world1', 'fly1', 'poke1', 'follow1', 'message1', 'moderate1',
     'onetoone1', 'group1']);
+
+/**
+ * 'present1', opt-in per session: only a session whose verified join token carries receipts: true (a Moodle client that
+ * forwards them) gets it added to its own welcome's features, and only such a session of a peer of kind 'attempt' gets
+ * present frames ({t: 'present', receipt}): soon after it joins, then every PRESENT_EVERY_MS (src/session.js). A
+ * receipt is signed with the shared secret (src/jwt.js presenceReceipt); the browser hands it to Moodle as proof,
+ * witnessed by this server, that the person was in that room at that time. Preview peers get none. A session without
+ * the claim sees the 16 features above and no new frame type, so an older client is never broken by it.
+ */
+export const PRESENT_FEATURE = 'present1';
 
 /** Largest frame accepted from a client, in bytes. */
 export const MAX_FRAME = 4096;
@@ -204,12 +216,12 @@ const peerInfo = (peer) => Object.assign({p: peer.sub, name: peer.name, kind: pe
  * welcome frame.
  *
  * @param {{self: Object, max: number, peers: Object[], exp: number, posehz: number,
- *     sculpt: ({epoch: string, seq: number}|undefined)}} data self and peers are peer objects
- *     ({sub, name, kind, state}); sculpt is the room instance's op epoch and sequence number
- *     (left out of the frame when not given).
+ *     sculpt: ({epoch: string, seq: number}|undefined), receipts: (boolean|undefined)}} data self and peers are peer
+ *     objects ({sub, name, kind, state}); sculpt is the room instance's op epoch and sequence number
+ *     (left out of the frame when not given); receipts true adds PRESENT_FEATURE to this welcome's features only.
  * @returns {string}
  */
-export const welcome = ({self, max, peers, exp, posehz, sculpt}) => {
+export const welcome = ({self, max, peers, exp, posehz, sculpt, receipts}) => {
     const frame = {
         t: 'welcome',
         protocol: PROTOCOL_VERSION,
@@ -219,7 +231,7 @@ export const welcome = ({self, max, peers, exp, posehz, sculpt}) => {
         peers: peers.map((peer) => Object.assign(peerInfo(peer), {s: peer.state || null})),
         exp,
         posehz,
-        features: [...FEATURES],
+        features: receipts === true ? [...FEATURES, PRESENT_FEATURE] : [...FEATURES],
     };
     if (sculpt) {
         frame.sculpt = {epoch: sculpt.epoch, seq: sculpt.seq};
@@ -276,6 +288,14 @@ export const authok = (exp) => JSON.stringify({t: 'authok', exp});
  * @returns {string}
  */
 export const pong = (n) => JSON.stringify({t: 'pong', n});
+
+/**
+ * present frame (present1, only to a session that opted in): a presence receipt for the one peer it is sent to.
+ *
+ * @param {string} receipt The signed receipt (src/jwt.js presenceReceipt).
+ * @returns {string}
+ */
+export const present = (receipt) => JSON.stringify({t: 'present', receipt});
 
 /**
  * error frame.
