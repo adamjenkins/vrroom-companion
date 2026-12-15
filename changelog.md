@@ -3,6 +3,32 @@
 All notable changes to this stack are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.2.3] - 2026-12-15
+
+### Added
+
+- Feature `present1`, opt-in per session (not in `FEATURES`, so `/healthz`, `/v1/challenge` and a plain `welcome`
+  still list 16): a join token with the claim `receipts: true` gets `present1` after the 16 in its own `welcome`
+  (`PRESENT_FEATURE`). Each such peer of kind `attempt` gets `{t: 'present', receipt}`, alone, about 1-2 s after
+  joining and then every `PRESENT_EVERY_MS` (30 s) while its connection and token last. The receipt is an HS256 JWT
+  with the shared secret, audience `vrroom-moodle`, purpose `present`, `sub` and `room` from its verified join token,
+  `exp = iat + 120` (`src/jwt.js`, `src/session.js`). Receipts are not logged. Tests: `test/present.test.js`.
+- Feature `rule1`, opt-in per session the same way (claim `rules: true`, `RULE_FEATURE`): a let-through
+  `{t: 'r', do: 'clear', to, r, n}` is relayed only from a session that asked for it, only to the one peer it names,
+  in the sender's room; never stored or broadcast. A token without the claim still gets the 16 features, so
+  vrroomruntime_companion 0.2.4 and older (at most 16) still connect. Tests: `test/rule.test.js`.
+- Codec drift check in `test/protocol.test.js`: the original from `VRROOM_CODEC_ORIGINAL` or a sibling mod_vrroom
+  checkout; required with `VRROOM_CODEC_REQUIRED=1`; a failure names the fields the original reads and the copy
+  does not, and the first line that differs. `sync/README.md` "Before each push: the codec copy".
+
+### Changed
+
+- The codec copy is re-synced from mod_vrroom (099f044, dc8c28c, 56ab559, 7329bff, 6976a76): the let-through
+  message `rule1`; exhibit simulations up to 16 numbers; the pose's pointer `pt`; the state's `rd` (ready to drive),
+  `rl` (held role), `hc` (helping to carry) and `ft` (facing the way one walks). Tests: `test/pointer.test.js`,
+  `ready.test.js`, `role.test.js`, `helpcarry.test.js`, `facetravel.test.js`.
+- Version 0.2.3 in `sync/package.json`, `SERVER_VERSION`, the image tag (compose, Quadlet, Containerfile, README).
+
 ## [0.2.2] - 2026-12-06
 
 ### Added

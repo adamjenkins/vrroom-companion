@@ -1,5 +1,29 @@
 # Changes
 
+## 0.2.3 (2026-12-15)
+
+For mod_vrroom 0.2.8 and vrroomruntime_companion 0.2.5 (image `localhost/vrroom-sync:0.2.3`). Works with older
+plugins as before: the two new features are asked for per session, so a plugin of 0.2.4 or older still connects and
+sees the same 16 features. No GitHub issues or pull requests since 0.2.2, so no reporters to credit.
+
+- **Presence receipts** (feature `present1`). Moodle never sees the relay's connections, so the relay now vouches for
+  them. When a browser's join token asks for it, each student in a room gets a receipt about a second after joining
+  and then every 30 seconds while connected: a short-lived token signed with the shared secret, saying that this
+  person is in this room now. The browser hands it to Moodle, which checks it and records the student's presence in
+  their attempt. Receipts are not logged. Needs vrroomruntime_companion 0.2.5.
+- **House rules' let-throughs in companion rooms** (feature `rule1`). A student at a house rule's role-play place can
+  let someone past the rule's zone, as in a built-in live room. The relay passes the let-through on only from a
+  session that asked for it, only to the one person it names and only in the sender's room, and never keeps it.
+- **New things browsers share, passed on.** The relay's copy of VR room's message checker is taken again, so it no
+  longer drops these: the point a desktop or phone person shows with the pointer, a teacher previewing who is ready to
+  drive the room, the role someone holds, the piece someone helps to carry, and facing the way one walks. Exhibit
+  simulations may carry up to 16 numbers.
+- **A check that the copy is current.** `test/protocol.test.js` compares the relay's copy with VR room's original (from
+  `VRROOM_CODEC_ORIGINAL` or a checkout next to this one) and names the fields the copy is missing. With
+  `VRROOM_CODEC_REQUIRED=1` it fails when no original is found; run it before each push (`sync/README.md`).
+
+Rebuild the image (`podman build -t localhost/vrroom-sync:0.2.3 sync`) and restart the service.
+
 ## 0.2.2 (2026-12-06)
 
 For mod_vrroom 0.2.6 (image `localhost/vrroom-sync:0.2.2`). No GitHub issues or pull requests since 0.2.1, so no reporters to credit.
