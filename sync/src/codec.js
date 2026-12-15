@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom 7329bff: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd, rl and hc and the pose's pt).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom 6976a76: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd, rl, hc and ft and the pose's pt).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -450,6 +450,7 @@ const buildState = (message) => {
     const optional = {sl: stateSlide(message.sl), ex: buildExhibits(message.ex), hd: message.hd === true || null,
         qa: stateFloor(message.qa), dn: stateDance(message.dn), wg: stateGoal(message.wg), fm: stateFlight(message.fm),
         pk: statePoke(message.pk), fl: isPeerId(message.fl) ? message.fl : null, nf: stateUnfollow(message.nf),
+        ft: message.ft === true || null,
         ot: isPeerId(message.ot) ? message.ot : null, go: isItemId(message.go) ? message.go : null,
         rd: message.rd === true || null, rl: isItemId(message.rl) ? message.rl : null,
         hc: typeof message.hc === 'string' && BODY_KEY.test(message.hc) ? message.hc : null};
