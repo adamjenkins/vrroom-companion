@@ -51,10 +51,15 @@ const GOOD = Object.freeze({
     mflip: {k: 'mflip', s: 30, i: 30},
     mmirror: {k: 'mmirror', s: 31, i: 31},
     mbake: {k: 'mbake', s: 32, i: 32},
+    // Molecules (mod_vrmakerspace molecule builder): atoms and bonds in the mesh layer.
+    qadd: {k: 'qadd', s: 33, i: 33, sh: 'Cl', ids: [4096], n: 1},
+    qbond: {k: 'qbond', s: 34, i: 34, ids: [4096, 8192], n: 2},
+    qdel: {k: 'qdel', s: 35, i: 35, ids: [4096], e: [4096, 8192]},
+    qfill: {k: 'qfill', s: 36, i: 36},
 });
 
-test('the op kinds are the clay and mesh kinds of the contract', () => {
-    assert.equal(OP_KINDS.length, 30);
+test('the op kinds are the clay, mesh and molecule kinds of the contract', () => {
+    assert.equal(OP_KINDS.length, 34);
     assert.deepEqual([...OP_KINDS].sort(), Object.keys(GOOD).sort());
     assert.equal(isOpKind('add'), true);
     assert.equal(isOpKind('erase'), false);

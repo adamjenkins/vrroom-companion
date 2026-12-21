@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- **Molecules in VR Makerspace, passed on.** The relay now passes on the four new kinds of change the makerspace's
+  molecule builder sends (adding an atom, setting a bond, deleting, adding hydrogens), so people building a molecule
+  together through the companion see each other's work. An older relay drops them; pair work without the companion
+  does not need this.
+
 ## 0.2.3 (2026-12-15)
 
 For mod_vrroom 0.2.8 and vrroomruntime_companion 0.2.5 (image `localhost/vrroom-sync:0.2.3`). Works with older

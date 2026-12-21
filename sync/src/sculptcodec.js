@@ -18,7 +18,7 @@
 /** Op kinds. */
 export const OP_KINDS = Object.freeze(['add', 'carve', 'smooth', 'grab', 'twist', 'inflate', 'pinch', 'flatten',
     'shape', 'cutshape', 'end', 'undo', 'redo', 'lock', 'unlock', 'save', 'hz', 'msel', 'mprim', 'mxf', 'mext', 'minset',
-    'mbevel', 'mloop', 'mmerge', 'mdel', 'mfill', 'mflip', 'mmirror', 'mbake']);
+    'mbevel', 'mloop', 'mmerge', 'mdel', 'mfill', 'mflip', 'mmirror', 'mbake', 'qadd', 'qbond', 'qdel', 'qfill']);
 
 /** Largest op string (the `d` of an op frame), in characters. */
 export const MAX_OP_DATA = 1024;

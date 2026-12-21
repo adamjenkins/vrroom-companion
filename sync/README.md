@@ -53,7 +53,7 @@ Client to server:
 
 | Frame | Rules |
 |---|---|
-| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save` or the mesh kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake`; known keys only are kept (see Rules). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
+| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save` or the mesh kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake` (with the molecule kinds `qadd qbond qdel qfill`); known keys only are kept (see Rules). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
 | `{t: 'replay', from}` | `from` an integer ≥ 0: send every op with `n > from`. 1 per second, burst 5. |
 
 Server to client:

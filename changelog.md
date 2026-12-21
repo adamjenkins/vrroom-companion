@@ -3,6 +3,14 @@
 All notable changes to this stack are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Op kinds `qadd`, `qbond`, `qdel` and `qfill` (mod_vrmakerspace molecule builder, its branch `feat/molecules`) in
+  `sync/src/sculptcodec.js` `OP_KINDS`; they use only keys the codec already keeps (`sh`, `ids`, `e`, `n`, `p`).
+  Test: `sync/test/sculptcodec.test.js`.
+
 ## [0.2.3] - 2026-12-15
 
 ### Added
