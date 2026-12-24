@@ -1,4 +1,4 @@
-// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-15, mod_vrroom 6976a76: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd, rl, hc and ft and the pose's pt).
+// Copied verbatim from moodle-mod_vrroom runtime/builtin/amd/src/live/codec.js (2026-12-24, mod_vrroom 2d1d4631: hands1, seats1, slides1, actors1, exhibit1, floor1, dance1, goal1, world1, fly1, poke1, follow1, message1, moderate1, onetoone1, group1, rule1, the state's rd, rl, hc and ft and the pose's pt).
 // Keep both copies identical: vrroom-sync relays only what the browsers' decoder accepts (test/protocol.test.js).
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Moodle - https://moodle.org/
@@ -33,7 +33,8 @@
  *       browser that drives them: up to MAX_ACTORS entries [k, x, y, z, yaw, st], k the actor's key
  *       (ACTOR_KEY), x/y/z its feet in room coordinates (|v| <= 1000, 2 decimals), yaw in degrees
  *       (integer, -180..180), st what it does (an integer 0..MAX_ACTOR_STATE, the creature's STATES
- *       index); a bad entry is left out, and so is a with none left.
+ *       index; of a character characters.js STATES, or rounds.js STOP_STATE and the number of the point of its round it does
+ *       something at, which an older browser shows as standing); a bad entry is left out, and so is a with none left.
  *       Optional pt ("pointer1", rods stage 3): the point a desktop or phone person shows with the pointer, [x, y, z] in
  *       room coordinates (|v| <= 1000, 3 decimals); kept only when m is '3d' (a headset shows its hand's ray), left
  *       out when not pointing. Older browsers drop it (a pose is rebuilt from its known keys).

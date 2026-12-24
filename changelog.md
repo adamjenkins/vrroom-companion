@@ -3,13 +3,22 @@
 All notable changes to this stack are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.4] - 2026-12-24
 
 ### Added
 
 - Op kinds `qadd`, `qbond`, `qdel` and `qfill` (mod_vrmakerspace molecule builder, its branch `feat/molecules`) in
-  `sync/src/sculptcodec.js` `OP_KINDS`; they use only keys the codec already keeps (`sh`, `ids`, `e`, `n`, `p`).
-  Test: `sync/test/sculptcodec.test.js`.
+  `sync/src/sculptcodec.js` `OP_KINDS`; they use only keys the codec already keeps (`sh`, `ids`, `e`, `n`, `p`), under
+  the same size limit (1024 characters) and the same `op` bucket (60/s, burst 120). Test: `sync/test/sculptcodec.test.js`.
+- A drift check of the op kinds against mod_vrmakerspace's `js/engine/ops.js` (`VRMAKERSPACE_OPS_ORIGINAL`, or a checkout
+  next to this one; required with `VRMAKERSPACE_OPS_REQUIRED=1`), which also passes its own molecule ops through
+  `checkOp()`. `sync/README.md` "The makerspace's kinds of change".
+
+### Changed
+
+- The codec copy is re-synced from mod_vrroom's release/0.2.9 (2d1d4631): only the description of an actor's `st` changed; what
+  the codec accepts is unchanged.
+- Version 0.2.4 in `sync/package.json`, `SERVER_VERSION`, the image tag (compose, Quadlet, Containerfile, README).
 
 ## [0.2.3] - 2026-12-15
 

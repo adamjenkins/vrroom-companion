@@ -25,6 +25,16 @@ original is found (the full suite in CI). To take the copy again: keep the first
 list it names), lines 2 and 3, then the original's text unchanged; add a test of the new field through a room
 (`test/pointer.test.js`, `ready.test.js`, `role.test.js`, `helpcarry.test.js` are the pattern).
 
+### The makerspace's kinds of change
+
+`src/sculptcodec.js` lists the kinds of change `moodle-mod_vrmakerspace` sends (its `js/engine/ops.js`, `KINDS`); a kind it
+does not know is dropped and counts as malformed. Before each push, and after any new kind there:
+
+```sh
+# mod_vrmakerspace checked out next to this repo; otherwise also VRMAKERSPACE_OPS_ORIGINAL=<path to its js/engine/ops.js>
+VRMAKERSPACE_OPS_REQUIRED=1 node --test test/sculptcodec.test.js
+```
+
 ## Collaborative sculpting extension
 
 The same protocol version carries the operations of the collaborative making activity
@@ -53,7 +63,7 @@ Client to server:
 
 | Frame | Rules |
 |---|---|
-| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save` or the mesh kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake` (with the molecule kinds `qadd qbond qdel qfill`); known keys only are kept (see Rules). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
+| `{t: 'op', d}` | `d` a string of at most 1024 characters holding a JSON object whose `k` is one of `add carve smooth grab twist inflate pinch flatten shape cutshape end undo redo lock unlock save` or the mesh kinds `msel mprim mxf mext minset mbevel mloop mmerge mdel mfill mflip mmirror mbake`, or the molecule kinds `qadd qbond qdel qfill`; known keys only are kept (see Rules). The whole frame is at most 2048 bytes (other frames keep the 4096-byte limit). 60 ops per second per session, burst 120. |
 | `{t: 'replay', from}` | `from` an integer ≥ 0: send every op with `n > from`. 1 per second, burst 5. |
 
 Server to client:

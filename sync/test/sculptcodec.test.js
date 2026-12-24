@@ -2,6 +2,8 @@
 // Copyright 2026 Adam Jenkins <adam@wisecat.net>
 // vrroom-sync tests: sculpting extension — op shape check, op/replay client frames, ops/replayed/gap builders.
 
+import {existsSync} from 'node:fs';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import * as Protocol from '../src/protocol.js';
@@ -256,4 +258,47 @@ test('welcome carries the room instance epoch and op sequence number when given'
     }));
     assert.deepEqual(frame.sculpt, {epoch: '0123456789abcdef', seq: 17});
     assert.equal(Object.hasOwn(JSON.parse(Protocol.welcome({self, max: 8, peers: [], exp: 1, posehz: 15})), 'sculpt'), false);
+});
+
+test('a molecule op may be as large as any other, and no larger', () => {
+    const del = (count) => JSON.stringify({k: 'qdel', s: 1, i: 1, ids: Array.from({length: count}, (none, j) => 4096 + j)});
+    const fits = del(180);
+    assert.ok(fits.length > 900 && fits.length <= MAX_OP_DATA);
+    assert.equal(checkOp(fits), fits);
+    assert.ok(del(250).length > MAX_OP_DATA);
+    assert.equal(checkOp(del(250)), null);
+    assert.equal(checkOp(JSON.stringify({...GOOD.qadd, sh: 'C'.repeat(41)})), null);
+    assert.equal(checkOp(JSON.stringify({...GOOD.qdel, e: [4096, 8192, 12288]})), null);
+    assert.equal(checkOp(JSON.stringify({...GOOD.qfill, ids: [-1]})), null);
+});
+
+// The drift check of the kinds: this relay drops a kind it does not know. The original is VRMAKERSPACE_OPS_ORIGINAL (a
+// path), else a moodle-mod_vrmakerspace checkout next to this repo; with neither the check is skipped, or fails when
+// VRMAKERSPACE_OPS_REQUIRED=1 (before a push: README, "The makerspace's kinds of change").
+test('the op kinds are those mod_vrmakerspace sends, and its molecule ops pass unchanged', async(t) => {
+    const original = process.env.VRMAKERSPACE_OPS_ORIGINAL
+        || fileURLToPath(new URL('../../../moodle-mod_vrmakerspace/js/engine/ops.js', import.meta.url));
+    if (!existsSync(original)) {
+        const why = `no mod_vrmakerspace ops at ${original}: set VRMAKERSPACE_OPS_ORIGINAL to its js/engine/ops.js, or check `
+            + 'moodle-mod_vrmakerspace out next to vrroom-companion';
+        assert.notEqual(process.env.VRMAKERSPACE_OPS_REQUIRED, '1', why);
+        t.skip(why);
+        return;
+    }
+    const {KINDS, cleanOp} = await import(pathToFileURL(original).href);
+    assert.deepEqual([...OP_KINDS].sort(), [...KINDS].sort());
+    const ops = [
+        {k: 'qadd', s: 1, i: 1, p: [0.1, -0.2, 0.05], sh: 'C'},
+        {k: 'qadd', s: 1, i: 2, sh: 'Cl', ids: [4096], n: 1},
+        {k: 'qbond', s: 1, i: 3, ids: [4096, 8192], n: 2},
+        {k: 'qdel', s: 1, i: 4, ids: Array.from({length: 120}, (none, j) => 4096 + j), e: [4096, 8192]},
+        {k: 'qfill', s: 1, i: 5},
+    ];
+    for (const op of ops) {
+        const sent = cleanOp({...op, a: 'p1'});
+        assert.ok(sent, op.k);
+        const {a, ...rest} = sent;
+        assert.equal(a, 'p1');
+        assert.deepEqual(JSON.parse(checkOp(JSON.stringify(sent))), rest);
+    }
 });

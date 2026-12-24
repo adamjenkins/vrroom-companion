@@ -1,11 +1,21 @@
 # Changes
 
-## Unreleased
+## 0.2.4 (2026-12-24)
+
+For VR Makerspace with its molecule builder (image `localhost/vrroom-sync:0.2.4`). VR room and vrroomruntime_companion
+need nothing new from it: rooms on 0.2.3 go on working. No GitHub issues or pull requests since 0.2.3, so no reporters
+to credit.
 
 - **Molecules in VR Makerspace, passed on.** The relay now passes on the four new kinds of change the makerspace's
   molecule builder sends (adding an atom, setting a bond, deleting, adding hydrogens), so people building a molecule
-  together through the companion see each other's work. An older relay drops them; pair work without the companion
-  does not need this.
+  together through the companion see each other's work. An older relay drops them; two people working from browser to
+  browser, without the companion, do not need this.
+- **The same limits as for other changes.** A molecule change is at most 1024 characters, only its known fields are
+  passed on, and it counts towards the same 60 changes a second for each person.
+- **A check that the list of changes is current.** `test/sculptcodec.test.js` compares the relay's list with VR
+  Makerspace's own, as the check of VR room's messages does (`sync/README.md`).
+
+Rebuild the image (`podman build -t localhost/vrroom-sync:0.2.4 sync`) and restart the service.
 
 ## 0.2.3 (2026-12-15)
 
