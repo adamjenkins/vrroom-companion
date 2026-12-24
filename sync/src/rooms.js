@@ -21,6 +21,9 @@ export const MAX_BUFFERED = 4 * 1024 * 1024;
  * otherwise let the muted person publish again. */
 export const MUTE_REAPPLY_MS = 10000;
 
+/** How often a teacher's removal is applied again to LiveKit while it lasts (ms). */
+export const REMOVE_REAPPLY_MS = 10000;
+
 /** Teacher actions (moderate1) that name a target person. */
 const TARGETED = Object.freeze(['mute', 'unmute', 'remove']);
 
@@ -246,9 +249,11 @@ export class Rooms {
                 epoch: this.makeEpoch(),
                 seq: 0,
                 ring: {items: [], start: 0, first: 1, bytes: 0},
-                // Teacher actions (moderate1), in memory until the room empties: people removed (refused with 4412)
-                // and people muted (their voice publishing stopped in LiveKit, applied again every MUTE_REAPPLY_MS).
+                // Teacher actions (moderate1), in memory until the room empties: people removed (refused with 4412, and
+                // removed from the voice room again every REMOVE_REAPPLY_MS) and people muted (their voice publishing
+                // stopped in LiveKit, applied again every MUTE_REAPPLY_MS).
                 banned: new Set(),
+                bannedAt: 0,
                 muted: new Set(),
                 mutedAt: 0,
             };
@@ -591,7 +596,7 @@ export class Rooms {
     }
 
     /**
-     * Remove peers whose away grace has run out.
+     * Remove peers whose away grace has run out, and apply teachers' removals and mutes to the voice room again.
      *
      * @param {number} now ms
      */
@@ -607,8 +612,15 @@ export class Rooms {
         for (const [room, peer] of expired) {
             this.remove(room, peer, 'timeout');
         }
-        // Mutes are applied again while they last.
+        // Removals and mutes are applied again while they last.
         for (const room of this.rooms.values()) {
+            if (room.banned.size > 0 && now - room.bannedAt >= REMOVE_REAPPLY_MS && this.livekit && this.livekit.enabled) {
+                room.bannedAt = now;
+                for (const sub of room.banned) {
+                    // Never rejects; someone who is not in the voice room is a normal answer.
+                    this.livekit.removeParticipant(room.room, sub);
+                }
+            }
             if (room.muted.size > 0 && now - room.mutedAt >= MUTE_REAPPLY_MS) {
                 room.mutedAt = now;
                 for (const sub of room.muted) {

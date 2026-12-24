@@ -19,7 +19,8 @@ The stack is deliberately thin:
 - It accepts a browser only with a **room token signed by the Moodle site** with the shared secret.
   Tokens live five minutes and are renewed through Moodle, which re-checks access each time, so a
   person who loses access (attempt finished, removed from the group, live mode off) is out within
-  about five minutes. Tokens carry a pseudonymous id, never the Moodle user id.
+  about five minutes. Tokens carry a pseudonymous id and the name shown in
+  the room, never the Moodle user id.
 - `vrroom-sync` logs counts and codes only: no names, ids, IP addresses, tokens or message contents.
 - A later phase adds a Hubs observer bot to `vrroom-sync` through its extension point
   (`sync/extensions/README.md`); nothing uses it yet.
@@ -303,7 +304,7 @@ and choose the room size.
 | `VRROOM_SYNC_GRACE_SECONDS` | 30 | Seconds before the others are told that a dropped connection has left (0–60). 30 lets a headset that was taken off for a moment, or a phone on weak Wi-Fi, come back without a leave and join. |
 | `VRROOM_SYNC_LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. |
 | `VRROOM_SYNC_EXTENSIONS` | empty | Extension modules (see `sync/extensions/README.md`). |
-| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room. Empty: off. |
+| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room, and one a teacher removed is kept out of it. Empty: off. |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | (generated) | LiveKit API credentials (also written into LiveKit's configuration). |
 | `LIVEKIT_TAG` | `v1.13.11` | LiveKit image tag for compose. The Quadlet unit names the tag itself. |
 | `LIVEKIT_NODE_IP` | (required for voice) | IP address LiveKit announces to browsers. |

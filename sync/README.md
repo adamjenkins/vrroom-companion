@@ -144,7 +144,7 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
     `LIVEKIT_API_SECRET` (the challenge's `livekitadmin`); without them only the browsers keep the mute.
   - `remove`: the person's connection is closed with 4412 `removed`, the others get `leave` with reason `removed`,
     the person leaves the voice room, and joining that room again is refused with 4412 (logged as `join_refused`
-    reason `removed`).
+    reason `removed`). The removal from the voice room is applied again every 10 seconds while it lasts.
   Mutes and removals are kept in memory for the room and forgotten when it empties.
 - **One-to-one talk** (`onetoone1`): a state frame addressed with `to` may carry `{t: 'o', do, to, n}` (`do`:
   `invite`, `accept`, `decline`, `end`), relayed like a message to that one person only (its own bucket: 1 a second,

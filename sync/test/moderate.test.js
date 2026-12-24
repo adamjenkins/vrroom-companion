@@ -12,7 +12,7 @@ import {verify} from '../src/jwt.js';
 import {createLog} from '../src/log.js';
 import {CLOSE, FEATURES} from '../src/protocol.js';
 import {LIMITS} from '../src/ratelimit.js';
-import {MUTE_REAPPLY_MS, Rooms} from '../src/rooms.js';
+import {MUTE_REAPPLY_MS, REMOVE_REAPPLY_MS, Rooms} from '../src/rooms.js';
 import {Session} from '../src/session.js';
 import {ISSUER, SECRET, fakeSocket, makeToken, peerId, roomId, seconds} from './helpers.js';
 
@@ -264,6 +264,27 @@ test('remove closes the person with 4412, tells the others, and refuses them unt
     assert.equal(rooms.rooms.size, 0);
     const later = hello(rooms, 3, clock);
     assert.equal(later.ws.sent[0].t, 'welcome');
+});
+
+test('a removal is applied to the voice room again while it lasts, and only to the person removed', () => {
+    const {rooms, clock, t, a, calls} = classroom();
+    deliver(t.ws, {t: 'state', d: action({do: 'remove', to: peerId(3)})});
+    // Someone who only lost their connection is waiting to come back: not touched.
+    a.ws.emit('close');
+    calls.length = 0;
+    rooms.sweep(clock.now);
+    rooms.sweep(clock.now + 1000);
+    assert.deepEqual(calls, [['remove', roomId(1), peerId(3)]]);
+    rooms.sweep(clock.now + REMOVE_REAPPLY_MS - 1);
+    assert.equal(calls.length, 1);
+    rooms.sweep(clock.now + REMOVE_REAPPLY_MS);
+    assert.deepEqual(calls.slice(1).filter((call) => call[2] === peerId(3)), [['remove', roomId(1), peerId(3)]]);
+    // The room empties: the removal ends with it.
+    deliver(t.ws, {t: 'leave'});
+    rooms.sweep(clock.now + 100 * REMOVE_REAPPLY_MS);
+    calls.length = 0;
+    rooms.sweep(clock.now + 200 * REMOVE_REAPPLY_MS);
+    assert.deepEqual(calls, []);
 });
 
 test('teacher actions are limited to 2 a second, burst 5', () => {

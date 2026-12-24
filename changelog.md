@@ -14,6 +14,11 @@ All notable changes to this stack are documented here. The format follows
   next to this one; required with `VRMAKERSPACE_OPS_REQUIRED=1`), which also passes its own molecule ops through
   `checkOp()`. `sync/README.md` "The makerspace's kinds of change".
 
+### Fixed
+
+- `Rooms.sweep()` applies a teacher's removal to the LiveKit room again every `REMOVE_REAPPLY_MS` (10 s) while it lasts, as
+  it does a mute; only people a teacher removed are affected. Test: `sync/test/moderate.test.js`.
+
 ### Changed
 
 - The codec copy is re-synced from mod_vrroom's release/0.2.9 (2d1d4631): only the description of an actor's `st` changed; what
