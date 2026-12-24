@@ -304,7 +304,7 @@ and choose the room size.
 | `VRROOM_SYNC_GRACE_SECONDS` | 30 | Seconds before the others are told that a dropped connection has left (0–60). 30 lets a headset that was taken off for a moment, or a phone on weak Wi-Fi, come back without a leave and join. |
 | `VRROOM_SYNC_LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. |
 | `VRROOM_SYNC_EXTENSIONS` | empty | Extension modules (see `sync/extensions/README.md`). |
-| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room, and one a teacher removed is kept out of it. Empty: off. |
+| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room, and one a teacher removed is removed from it again every 10 seconds. Empty: off. |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | (generated) | LiveKit API credentials (also written into LiveKit's configuration). |
 | `LIVEKIT_TAG` | `v1.13.11` | LiveKit image tag for compose. The Quadlet unit names the tag itself. |
 | `LIVEKIT_NODE_IP` | (required for voice) | IP address LiveKit announces to browsers. |

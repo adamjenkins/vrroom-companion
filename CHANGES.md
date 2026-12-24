@@ -11,9 +11,9 @@ need nothing new from it: rooms on 0.2.3 go on working.
   browser, without the companion, do not need this.
 - **The same limits as for other changes.** A molecule change is at most 1024 characters, only its known fields are
   passed on, and it counts towards the same 60 changes a second for each person.
-- **A teacher's removal lasts in the voice room too.** While someone a teacher removed is kept out of a room, the relay
+- **A teacher's removal is repeated in the voice room.** While someone a teacher removed is kept out of a room, the relay
   repeats their removal from its voice channel every 10 seconds (with the LiveKit admin settings). Known gap: the voice
-  channel is not yet compared with the list of people in the room.
+  channel is not yet compared with the list of people in the room, so a removal is not yet complete there.
 - **A check that the list of changes is current.** `test/sculptcodec.test.js` compares the relay's list with VR
   Makerspace's own, as the check of VR room's messages does (`sync/README.md`).
 
