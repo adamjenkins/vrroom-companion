@@ -20,9 +20,8 @@ The stack is deliberately thin:
   Tokens live five minutes and are renewed through Moodle, which re-checks access each time, so a
   person who loses access (attempt finished, removed from the group, live mode off) is out within
   about five minutes, and one who only loses the right to moderate or present loses it at the next
-  renewal. With the LiveKit admin settings the voice channel follows the room: every 2 seconds
-  whoever is in it but not in the room is removed. Without them (`LIVEKIT_API_URL` empty) somebody can
-  stay in the voice channel unseen. Tokens carry a pseudonymous id and the name shown in
+  renewal. With the LiveKit admin settings the voice channel is kept to the people in the room; without
+  them (`LIVEKIT_API_URL` empty) it is not, so keep them set. Tokens carry a pseudonymous id and the name shown in
   the room, never the Moodle user id.
 - `vrroom-sync` logs counts and codes only: no names, ids, IP addresses, tokens or message contents.
 - A later phase adds a Hubs observer bot to `vrroom-sync` through its extension point
@@ -364,7 +363,8 @@ systemctl --user restart vrroom-sync vrroom-livekit
 podman compose up -d --build                       # or: docker compose up -d --build
 ```
 
-An `.env` from an older version keeps its own `LIVEKIT_TAG`: compare it with `.env.example` after each `git pull`.
+With compose, an `.env` from an older version keeps its own `LIVEKIT_TAG`, and the old voice server goes on running: compare it
+with `.env.example` after each `git pull` and before the restart. `podman ps` shows the version that runs.
 
 To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image=` line of
 `quadlet/vrroom-livekit.container` together, then pull and restart.

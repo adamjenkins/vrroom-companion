@@ -5,24 +5,25 @@ All notable changes to this stack are documented here. The format follows
 
 ## [Unreleased]
 
+What an administrator must do is in CHANGES.md.
+
 ### Security
 
-- `ws` 8.23.1 → 8.23.4 (`sync/package.json`, `package-lock.json`): GHSA-rx28-c24h-x234 and GHSA-25qv-j4h4-x525 (high; `npm
-  audit` did not report them). `maxFragments` 16 (`MAX_FRAGMENTS`) and `closeTimeout` 5 s in `sync/src/server.js`. Tests:
-  `test/dependencies.test.js`, `test/server.test.js`.
+- `ws` 8.23.1 → 8.23.4 (`sync/package.json`, `package-lock.json`): GHSA-rx28-c24h-x234 and GHSA-25qv-j4h4-x525. `maxFragments`
+  16 (`MAX_FRAGMENTS`) and `closeTimeout` 5 s in `sync/src/server.js`. Tests: `test/dependencies.test.js`, `test/server.test.js`.
 - LiveKit image `v1.13.11` → `v1.14.1` in `compose.yaml`, `.env.example` (`LIVEKIT_TAG`), `quadlet/vrroom-livekit.container` and
-  README.md (livekit/livekit#5335). Existing `.env` files keep their own `LIVEKIT_TAG` and must be changed. Test:
-  `test/setup.test.js` (one version everywhere, at least 1.14.0).
-- `Rooms.checkVoice()`: the people LiveKit lists in a voice room (`listParticipants()`, `ListParticipants`) who are not in
-  `room.peers` are removed, and someone muted who may publish is stopped, every `VOICE_CHECK_MS` (every sweep while someone is
-  muted or removed), not in the first `VOICE_START_GRACE_MS` (30 s) after a start. Tests: `test/voice.test.js`.
+  README.md. Existing `.env` files keep their own `LIVEKIT_TAG` and must be changed. Test: `test/setup.test.js` (one version
+  everywhere, at least 1.14.0).
+- `Rooms.checkVoice()` keeps LiveKit's list of each voice room (`listParticipants()`, `ListParticipants`) in step with
+  `room.peers` and `room.muted`, every `VOICE_CHECK_MS`, after `VOICE_START_GRACE_MS` (30 s) from a start. Needs the LiveKit
+  admin settings. Tests: `test/voice.test.js`, `test/livekit_admin.test.js`.
 - `auth` replaces `present`, `moderate`, `teachermute` and `onetoone` (`Rooms.renew()`, `Rooms.takeRights()`); the others get
   `join` when `present` or `moderate` changed. Test: `test/moderate.test.js`.
-- `/v1/challenge` verifies the token before it takes from the rate limit, one bucket per issuer. Test: `test/challenge.test.js`.
-- At `VRROOM_SYNC_MAX_PENDING` the oldest connection without a hello is cut; the newcomer is no longer refused with 503. nginx
-  example: `limit_req` and `limit_conn` on `/sync`. Test: `test/server.test.js`.
-- `Rooms.tick()` closes a slow consumer (4008) also when it is alone in its room. Test: `test/rooms.test.js`. Memory limits in
-  `compose.yaml` (`mem_limit`) and both Quadlet units (`MemoryMax`).
+- `/v1/challenge` has one rate limit for each issuer. Test: `test/challenge.test.js`.
+- `VRROOM_SYNC_MAX_PENDING` makes room for the newest connection. nginx example: `limit_req` and `limit_conn` on `/sync`. Test:
+  `test/server.test.js`.
+- `Rooms.tick()` applies `MAX_BUFFERED` in rooms of every size. Test: `test/rooms.test.js`. Memory limits in `compose.yaml`
+  (`mem_limit`) and both Quadlet units (`MemoryMax`).
 - README "Several Moodle sites" and a warning in `scripts/setup.sh`: only sites with the same administrators may share a stack.
   Test: `test/setup.test.js`.
 

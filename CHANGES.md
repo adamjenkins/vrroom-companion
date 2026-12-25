@@ -2,34 +2,41 @@
 
 ## Unreleased
 
-Security fixes, for every running stack. Works with vrroomruntime_companion 0.2.6 and older as before.
+**Security update for every running stack: please install it soon.** This note says what to do and what changes. How the
+faults could be used is left out, so that sites have time to update.
 
-**What a running installation must change:** rebuild the `vrroom-sync` image and take the new LiveKit image.
-With compose, set `LIVEKIT_TAG=v1.14.1` in your `.env`: it still names the old version. With Quadlet, copy
-both unit files again (`quadlet/*.container`), run `systemctl --user daemon-reload` and restart both services. With your own
-nginx configuration, take over the new limits for `/sync` from `proxy/nginx.conf.example`.
+**What to do on a running installation**
 
-- **Security: the WebSocket library is updated** (ws 8.23.1 → 8.23.4). A client could make the service use up the
-  server's memory, or keep it busy, with one message sent in thousands of pieces (advisories GHSA-rx28-c24h-x234 and
-  GHSA-25qv-j4h4-x525, high). A message may now have at most 16 pieces.
-- **Security: LiveKit 1.14.1** (was 1.13.11). LiveKit's release 1.14.0 fixes ways in which a person in a voice room could
-  crash the voice server or appear under another identity, and advises everybody on 1.13.11 or older to upgrade.
-- **The voice channel follows the room.** The relay compares each voice channel with the people in the room about every 2
-  seconds and removes whoever is not in the room, so nobody can listen unseen or stay in voice after losing access. This
-  closes the gap named under 0.2.4. It needs the LiveKit admin settings (`LIVEKIT_API_URL`, key and secret).
-- **A mute holds when somebody connects to voice again.** It was applied again every 10 seconds; now a muted person who
-  connects anew is stopped within about a second. That second can still be heard.
-- **A teacher who loses the right to moderate or present loses it in the room too,** at the next renewal of their token
-  (within five minutes), and a change of the activity's settings for muting teachers and one-to-one talk arrives the same way.
-- **Strangers can no longer spoil the connection test.** Only tests signed by one of your Moodle sites count towards the limit
-  of 10 a minute, and each site has its own limit.
-- **Idle connections no longer keep people out.** When too many connections have not said who they are, the oldest is
-  cut instead of the newcomer being refused. The nginx example limits connections per address.
-- **Memory.** Somebody alone in a room who does not read what the relay sends is disconnected at 4 MB, as in fuller rooms, and
-  the services have a memory limit (1 GB for vrroom-sync, 2 GB for LiveKit).
-- **Several Moodle sites on one stack: only with the same administrators.** They share the secrets, so an administrator of
-  one can sign for the others. The README says so, and `scripts/setup.sh` warns when it is given more than one site.
-- **Node.js 22.24.0** as the base of the image (was 22.23.5).
+1. Update this stack and the Moodle plugin vrroomruntime_companion (0.2.7) in either order: old and new versions work
+   together, voice included. Take the stack first if you cannot do both at once, since most of the fixes are in it.
+2. Get the new version and rebuild the `vrroom-sync` image.
+3. **Change LiveKit's version yourself.** With compose, set `LIVEKIT_TAG=v1.14.1` in your `.env`: the file is yours, so an
+   update leaves the old version in it, and the old voice server would go on running. With Quadlet, copy both unit files again
+   (`cp quadlet/*.container ~/.config/containers/systemd/`), then `systemctl --user daemon-reload`.
+4. Restart both services (compose: `podman compose up -d --build`, or `docker compose up -d --build`; Quadlet:
+   `systemctl --user restart vrroom-sync vrroom-livekit`). People in a live room are connected again by themselves.
+5. Check: `podman ps` (or `docker ps`) shows `livekit-server:v1.14.1`, and `/healthz` says `"livekit":"ok"`. This can take a
+   minute after the start.
+6. If you have voice, `LIVEKIT_API_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` must be set, as `scripts/setup.sh` and
+   `.env.example` do. The voice fixes need them; `/healthz` says `off` or `incomplete` when they are missing.
+7. With your own nginx configuration, take over the new limits for `/sync` from `proxy/nginx.conf.example`. For Apache, see the
+   note in `proxy/apache.conf.example`.
+8. If Moodle sites with different administrators share this stack, give each a stack of its own with new secrets (README,
+   "Several Moodle sites").
+
+**What changes**
+
+- **LiveKit 1.14.1** (was 1.13.11), with LiveKit's own security fixes.
+- **The WebSocket library ws 8.23.4** (was 8.23.1), with the fixes for GHSA-rx28-c24h-x234 and GHSA-25qv-j4h4-x525, and
+  **Node.js 22.24.0** as the base of the image (was 22.23.5).
+- **The voice channel is kept to the people in the live room.** This closes the gap named under 0.2.4.
+- **A teacher's mute takes hold faster in the voice channel.** Known limit: up to about a second can still be heard.
+- **Changed rights arrive during a lesson.** Who may moderate or present, and the activity's settings for muting teachers and
+  one-to-one talk, follow Moodle at the next renewal of a person's token, within five minutes.
+- **The connection test has a limit of its own for each Moodle site** (10 a minute).
+- **Steadier under load.** New limits on waiting connections and on what waits to be sent, and memory limits for the two
+  services (1 GB for vrroom-sync, 2 GB for LiveKit).
+- `scripts/setup.sh` warns when it is given more than one site.
 
 ## 0.2.4 (2026-12-24)
 
