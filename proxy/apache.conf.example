@@ -13,6 +13,10 @@
 # "upgrade=websocket" needs Apache httpd 2.4.47 or later. Older versions use mod_proxy_wstunnel
 # with ws:// URLs instead; see the commented lines at the end.
 #
+# Limits for each client address: httpd itself has none. The module mod_qos (Debian/Ubuntu: libapache2-mod-qos) can
+# cap the connections of one address, for example with "QS_SrvMaxConnPerIP 500" outside the virtual hosts. A school
+# often has one address for everybody, so keep the number generous. Without it, limit new connections in the firewall.
+#
 # Privacy: no token is ever sent in a URL (the browser sends it inside the WebSocket), but the
 # access log records client IP addresses as for any page. Keep or shorten it as your site policy
 # says.

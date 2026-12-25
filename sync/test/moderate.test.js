@@ -287,6 +287,31 @@ test('a removal is applied to the voice room again while it lasts, and only to t
     assert.deepEqual(calls, []);
 });
 
+test('a renewed token without moderate and present takes both away at once, and the others are told', () => {
+    const clock = {now: Date.now()};
+    const rooms = makeRooms();
+    const t = hello(rooms, 1, clock, {moderate: true, present: true, teachermute: true});
+    const a = hello(rooms, 2, clock);
+    const b = hello(rooms, 3, clock);
+    const renew = (claims) => {
+        clock.now += 20000;
+        deliver(t.ws, {t: 'auth', token: makeToken(Object.assign({sub: peerId(1)}, claims), {now: seconds(clock.now)})});
+        assert.equal(t.ws.sent.at(-1).t, 'authok');
+    };
+    const joins = () => a.ws.sent.filter((frame) => frame.t === 'join' && frame.peer.p === peerId(1));
+    renew({moderate: true, present: true});
+    assert.equal(joins().length, 0, 'nothing changed, nothing said');
+    renew({onetoone: false});
+    deliver(t.ws, {t: 'state', d: action({do: 'remove', to: peerId(3)})});
+    assert.equal(b.ws.closedWith, null, 'nobody is removed any more');
+    assert.equal(states(a.ws).length, 0);
+    assert.equal(joins().length, 1);
+    assert.equal(Object.hasOwn(joins()[0].peer, 'moderate'), false);
+    assert.equal(Object.hasOwn(joins()[0].peer, 'present'), false);
+    const peer = rooms.rooms.values().next().value.peers.get(peerId(1));
+    assert.deepEqual([peer.moderate, peer.present, peer.teachermute, peer.onetoone], [false, false, false, false]);
+});
+
 test('teacher actions are limited to 2 a second, burst 5', () => {
     const {t, a} = classroom();
     for (let n = 1; n <= 8; n++) {

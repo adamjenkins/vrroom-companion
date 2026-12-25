@@ -157,6 +157,15 @@ export class Session {
     }
 
     /**
+     * Cut a connection that has not said hello, to make room for a newer one. No closing handshake: the socket is free at
+     * once.
+     */
+    drop() {
+        this.phase = 'closed';
+        this.ws.terminate();
+    }
+
+    /**
      * Remove the peer from its room (when this is its live session), then close.
      *
      * @param {number} code Close code.
@@ -368,7 +377,7 @@ export class Session {
     }
 
     /**
-     * auth: a fresh token for the same peer and room extends the session.
+     * auth: a fresh token for the same peer and room extends the session and replaces the peer's rights.
      *
      * @param {string} token
      * @param {number} now ms
@@ -390,6 +399,8 @@ export class Session {
             return;
         }
         this.exp = Math.max(this.exp, result.claims.exp);
+        // Moodle checked this person's rights again when it signed this token: they hold from now on.
+        this.rooms.renew(this.room, this.peer, result.claims);
         this.send(Protocol.authok(this.exp));
     }
 

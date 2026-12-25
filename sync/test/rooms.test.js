@@ -55,6 +55,17 @@ test('admit sends welcome to the newcomer and join to the others', () => {
     assert.equal(b.session.of('join').length, 0);
 });
 
+test('a slow consumer alone in its room is closed with 4008', () => {
+    const rooms = makeRooms();
+    const a = admit(rooms, 1);
+    a.session.bufferedAmount = MAX_BUFFERED;
+    rooms.tick(T0);
+    assert.equal(a.session.failed, null);
+    a.session.bufferedAmount = MAX_BUFFERED + 1;
+    rooms.tick(T0);
+    assert.equal(a.session.failed, 4008);
+});
+
 test('capacity is min(token max, MAX_ROOM_PEERS); the next one gets 4503', () => {
     const rooms = makeRooms({maxRoomPeers: 3});
     for (let n = 1; n <= 3; n++) {

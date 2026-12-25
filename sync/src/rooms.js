@@ -24,6 +24,14 @@ export const MUTE_REAPPLY_MS = 10000;
 /** How often a teacher's removal is applied again to LiveKit while it lasts (ms). */
 export const REMOVE_REAPPLY_MS = 10000;
 
+/** How often the people in a room's voice channel are compared with the people in the room (ms; the sweep runs every
+ * second, so about every 2 seconds). A room with someone muted or removed is compared at every sweep. */
+export const VOICE_CHECK_MS = 1500;
+
+/** After a start of the service nobody is removed from a voice channel for this long (ms): the browsers are still
+ * reconnecting to the room, their voice connections went on meanwhile. */
+export const VOICE_START_GRACE_MS = 30000;
+
 /** Teacher actions (moderate1) that name a target person. */
 const TARGETED = Object.freeze(['mute', 'unmute', 'remove']);
 
@@ -72,11 +80,13 @@ export class Rooms {
      * @param {number} options.graceMs Away grace in ms.
      * @param {number} options.poseHz Pose tick rate (sent in welcome).
      * @param {Object} [options.hooks] Extension host ({emit}).
-     * @param {Object} [options.livekit] LiveKit admin ({enabled, removeParticipant}).
+     * @param {Object} [options.livekit] LiveKit admin ({enabled, removeParticipant, setCanPublish, listParticipants}).
+     * @param {number} [options.voiceFrom] Time in ms from which voice channels are compared with their rooms.
      * @param {Object} [options.log] Logger.
      * @param {function(): string} [options.epoch] Room instance epoch generator (tests inject one).
      */
-    constructor({maxRoomPeers, maxRooms, graceMs, poseHz, hooks = null, livekit = null, log = null, epoch = newEpoch}) {
+    constructor({maxRoomPeers, maxRooms, graceMs, poseHz, hooks = null, livekit = null, log = null, epoch = newEpoch,
+        voiceFrom = 0}) {
         this.maxRoomPeers = maxRoomPeers;
         this.maxRooms = maxRooms;
         this.graceMs = graceMs;
@@ -84,6 +94,7 @@ export class Rooms {
         this.hooks = hooks;
         this.livekit = livekit;
         this.log = log;
+        this.voiceFrom = voiceFrom;
         this.makeEpoch = epoch;
         /** @type {Map<string, Object>} room key (iss \n room) → room */
         this.rooms = new Map();
@@ -164,6 +175,39 @@ export class Rooms {
     }
 
     /**
+     * Take a peer's rights from a verified token: whether they may present and moderate, and the activity's settings.
+     * The newest token decides.
+     *
+     * @param {Object} peer
+     * @param {Object} claims Verified join claims.
+     * @returns {boolean} Whether something the others are told (present, moderate) changed.
+     */
+    static takeRights(peer, claims) {
+        const present = claims.present === true;
+        const moderate = claims.moderate === true;
+        const changed = peer.present !== present || peer.moderate !== moderate;
+        peer.present = present;
+        peer.moderate = moderate;
+        peer.teachermute = claims.teachermute === true;
+        peer.onetoone = claims.onetoone !== false;
+        return changed;
+    }
+
+    /**
+     * A peer in the room renewed its token: its rights are those of the new token from now on, and the others hear of a
+     * change.
+     *
+     * @param {Object} room
+     * @param {Object} peer
+     * @param {Object} claims Verified join claims of the same peer and room.
+     */
+    renew(room, peer, claims) {
+        if (Rooms.takeRights(peer, claims)) {
+            this.broadcast(room, Protocol.join(peer), peer.sub);
+        }
+    }
+
+    /**
      * Admit a session whose hello token has been verified.
      *
      * @param {Object} session
@@ -189,14 +233,7 @@ export class Rooms {
             const old = peer.session;
             peer.session = session;
             peer.awayUntil = 0;
-            // The newer token decides whether this person may present and moderate; the others hear of a change.
-            const present = claims.present === true;
-            const moderate = claims.moderate === true;
-            const changed = peer.present !== present || peer.moderate !== moderate;
-            peer.present = present;
-            peer.moderate = moderate;
-            peer.teachermute = claims.teachermute === true;
-            peer.onetoone = claims.onetoone !== false;
+            const changed = Rooms.takeRights(peer, claims);
             // A new connection starts without ops: it asks for a replay first.
             peer.live = false;
             peer.replay = null;
@@ -256,6 +293,9 @@ export class Rooms {
                 bannedAt: 0,
                 muted: new Set(),
                 mutedAt: 0,
+                // When the voice channel was last compared with the room, and whether an answer is awaited.
+                voiceAt: 0,
+                voiceBusy: false,
             };
             this.rooms.set(key, room);
             this.emit('roomOpened', {room: Rooms.roomView(room)});
@@ -459,6 +499,35 @@ export class Rooms {
     }
 
     /**
+     * Compare a room's voice channel with the room: whoever is in the channel but not in the room (someone who never
+     * joined it, who left, whose access ended or whom a teacher removed) is removed from it, and someone muted who may
+     * publish again (after connecting anew) is stopped. A browser connects to the voice channel only after the room
+     * welcomed it, so nobody who is still joining is touched. Without an answer nothing is done.
+     *
+     * @param {Object} room
+     * @returns {Promise<void>} Never rejects.
+     */
+    async checkVoice(room) {
+        room.voiceBusy = true;
+        try {
+            const people = await this.livekit.listParticipants(room.room);
+            // The room as it is now, not as it was when the question was sent.
+            if (people === null || this.rooms.get(room.key) !== room) {
+                return;
+            }
+            for (const {identity, canPublish} of people) {
+                if (!room.peers.has(identity)) {
+                    this.livekit.removeParticipant(room.room, identity);
+                } else if (canPublish && room.muted.has(identity)) {
+                    this.applyMute(room, identity, true);
+                }
+            }
+        } finally {
+            room.voiceBusy = false;
+        }
+    }
+
+    /**
      * Relay a state to one peer of the same room (not stored).
      *
      * @param {Object} room
@@ -596,7 +665,8 @@ export class Rooms {
     }
 
     /**
-     * Remove peers whose away grace has run out, and apply teachers' removals and mutes to the voice room again.
+     * Remove peers whose away grace has run out, apply teachers' removals and mutes to the voice room again, and compare
+     * the voice channels with their rooms.
      *
      * @param {number} now ms
      */
@@ -612,8 +682,15 @@ export class Rooms {
         for (const [room, peer] of expired) {
             this.remove(room, peer, 'timeout');
         }
+        const voice = this.livekit && this.livekit.enabled && typeof this.livekit.listParticipants === 'function' &&
+            now >= this.voiceFrom;
         // Removals and mutes are applied again while they last.
         for (const room of this.rooms.values()) {
+            const strict = room.banned.size > 0 || room.muted.size > 0;
+            if (voice && !room.voiceBusy && (strict || now - room.voiceAt >= VOICE_CHECK_MS)) {
+                room.voiceAt = now;
+                this.checkVoice(room);
+            }
             if (room.banned.size > 0 && now - room.bannedAt >= REMOVE_REAPPLY_MS && this.livekit && this.livekit.enabled) {
                 room.bannedAt = now;
                 for (const sub of room.banned) {
@@ -633,7 +710,8 @@ export class Rooms {
     }
 
     /**
-     * Pose tick: one poses frame per joined session with the poses changed since its last tick.
+     * Pose tick: one poses frame per joined session with the poses changed since its last tick. A session that reads too
+     * slowly is closed, also when its peer is alone in the room.
      *
      * @param {number} now ms
      */
@@ -645,9 +723,6 @@ export class Rooms {
                     this.pumpReplay(room, peer);
                 }
             }
-            if (room.peers.size < 2) {
-                continue;
-            }
             for (const receiver of room.peers.values()) {
                 const session = receiver.session;
                 if (!session || !session.seen) {
@@ -658,7 +733,7 @@ export class Rooms {
                     slow.push(session);
                     continue;
                 }
-                if (buffered > SKIP_BUFFERED) {
+                if (buffered > SKIP_BUFFERED || room.peers.size < 2) {
                     continue;
                 }
                 const batch = [];

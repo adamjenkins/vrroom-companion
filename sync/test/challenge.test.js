@@ -109,13 +109,13 @@ describe('challenge over HTTP', () => {
         assert.deepEqual(body, {error: 'forbidden'});
     });
 
-    test('more than 10 challenges a minute get 429', async () => {
-        // The earlier tests in this block used 7 of the 10.
+    test('more than 10 valid challenges a minute get 429; refused ones do not count', async () => {
+        // The earlier tests in this block used 2 of the 10 (their 5 refused requests take nothing).
         const statuses = [];
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 10; i++) {
             statuses.push((await ask(makeTestToken())).status);
         }
-        assert.deepEqual(statuses, [200, 200, 200, 429, 429]);
+        assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 200, 200, 429, 429]);
         const {body} = await ask(makeTestToken());
         assert.deepEqual(body, {error: 'ratelimited'});
     });
@@ -129,6 +129,23 @@ test('challengeMac matches an independent HMAC and depends on every input', () =
     assert.notEqual(mac, challengeMac(SECRET, 'a'.repeat(32), ISSUER + '/x', 1760000000));
     assert.notEqual(mac, challengeMac(SECRET, 'a'.repeat(32), ISSUER, 1760000001));
     assert.notEqual(mac, challengeMac('another-secret-0123456789abcdef01234567', 'a'.repeat(32), ISSUER, 1760000000));
+});
+
+test('requests without a valid token do not use up the tests of a site, and one site not those of another', () => {
+    const other = 'https://other.example.org';
+    const time = Date.now();
+    const handler = createChallengeHandler({secret: SECRET, issuers: [ISSUER, other]}, {now: () => time});
+    const ask = (token) => handler({headers: token ? {authorization: 'Bearer ' + token} : {}}).status;
+    for (let i = 0; i < 20; i++) {
+        assert.equal(ask(null), 401);
+        assert.equal(ask(makeTestToken({}, {secret: 'not-the-shared-secret-0123456789abcdef'})), 401);
+    }
+    assert.equal(ask(makeTestToken()), 200);
+    for (let i = 0; i < 20; i++) {
+        ask(makeTestToken({iss: other}));
+    }
+    assert.equal(ask(makeTestToken({iss: other})), 429);
+    assert.equal(ask(makeTestToken()), 200);
 });
 
 test('the handler reports livekitadmin and refuses a malformed Authorization header', () => {

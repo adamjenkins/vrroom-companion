@@ -40,12 +40,10 @@ export const createChallengeHandler = (config, options = {}) => {
     const livekitadmin = !!options.livekitadmin;
     const status = typeof options.status === 'function' ? options.status : () => ({livekit: 'off', uptime: 0});
     const refused = typeof options.refused === 'function' ? options.refused : null;
-    const bucket = createBucket(CHALLENGE_LIMIT.rate, CHALLENGE_LIMIT.burst, now());
+    // One bucket for each site, taken from only by its validly signed tests: nobody else can use them up.
+    const buckets = new Map(config.issuers.map((iss) => [iss, createBucket(CHALLENGE_LIMIT.rate, CHALLENGE_LIMIT.burst, now())]));
     return (req) => {
         const time = now();
-        if (!bucket.take(time)) {
-            return {status: 429, body: {error: 'ratelimited'}};
-        }
         const header = req && req.headers ? req.headers.authorization : undefined;
         const match = typeof header === 'string' ? BEARER.exec(header) : null;
         if (!match) {
@@ -59,6 +57,9 @@ export const createChallengeHandler = (config, options = {}) => {
                 {status: 401, body: {error: 'unauthorised'}};
         }
         const {nonce, iss} = result.claims;
+        if (!buckets.get(iss).take(time)) {
+            return {status: 429, body: {error: 'ratelimited'}};
+        }
         const origins = Array.isArray(config.origins) ? config.origins : [];
         return {
             status: 200,

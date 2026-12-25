@@ -140,12 +140,21 @@ browser that does not know `g` ignores it. `welcome` and the `/v1/challenge` ans
   of them:
   - `mute`: LiveKit's UpdateParticipant stops that person publishing (`canPublish: false`; the other permissions as
     Moodle's room token grants them), applied again every 10 seconds and when they rejoin, because a fresh voice token
-    from Moodle would allow it again; `unmute` allows it. This needs `LIVEKIT_API_URL`, `LIVEKIT_API_KEY` and
+    from Moodle would allow it again; `unmute` allows it. While somebody is muted the voice channel is looked at every
+    second, and a muted person who connected to it anew is stopped then, so about a second of speech can get through
+    each time. This needs `LIVEKIT_API_URL`, `LIVEKIT_API_KEY` and
     `LIVEKIT_API_SECRET` (the challenge's `livekitadmin`); without them only the browsers keep the mute.
   - `remove`: the person's connection is closed with 4412 `removed`, the others get `leave` with reason `removed`,
     the person leaves the voice room, and joining that room again is refused with 4412 (logged as `join_refused`
     reason `removed`). The removal from the voice room is applied again every 10 seconds while it lasts.
   Mutes and removals are kept in memory for the room and forgotten when it empties.
+- **The voice channel follows the room.** With the LiveKit admin settings the relay asks LiveKit about every 2 seconds
+  who is in the voice channel of each of its rooms (`ListParticipants`; every second while somebody there is muted or
+  removed) and removes whoever is not in the room: someone who never opened `/sync`, who left, or whose token ran out.
+  Browsers connect to voice only after `welcome`. For 30 seconds after a start of the service nobody is removed, because
+  browsers are still reconnecting. A LiveKit that does not answer changes nothing.
+- **A renewed token replaces the rights.** `auth` takes `present`, `moderate`, `teachermute` and `onetoone` from the new
+  token; the others get a `join` frame for that person when `present` or `moderate` changed.
 - **One-to-one talk** (`onetoone1`): a state frame addressed with `to` may carry `{t: 'o', do, to, n}` (`do`:
   `invite`, `accept`, `decline`, `end`), relayed like a message to that one person only (its own bucket: 1 a second,
   burst 3); a plain state may carry `ot`, the talk partner. When the sender's token carries `onetoone: false`
@@ -242,6 +251,7 @@ room this works as in a built-in mesh room, opt-in per session like `present1`:
   than hello first), `full`, `busy` (room or service capacity).
 - `session_protocol` (warn, reason `malformed`): 20 malformed frames in a row closed a session (4000,
   reason text `protocol`).
+- `livekit_list_failed` (debug): LiveKit gave no list of a voice channel's people.
 - `livekit_status` (info when `ok`, warn otherwise): the LiveKit probe (`ListRooms`, once a minute,
   only when the LiveKit API URL, key and secret are set) changed state.
 - `/healthz`: `{status, service, protocol, version, features, livekit, uptime}`, HTTP 200 while running;

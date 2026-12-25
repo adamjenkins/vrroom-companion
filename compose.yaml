@@ -29,6 +29,8 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Only this service ends (and starts again) when it uses more, not the whole host.
+    mem_limit: 1g
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "/app/src/healthcheck.js"]
@@ -39,7 +41,7 @@ services:
   livekit:
     # Apache-2.0 LiveKit server image, pulled from Docker Hub (not part of this repository).
     # Change the tag in .env (LIVEKIT_TAG) and in quadlet/vrroom-livekit.container together.
-    image: docker.io/livekit/livekit-server:${LIVEKIT_TAG:-v1.13.11}
+    image: docker.io/livekit/livekit-server:${LIVEKIT_TAG:-v1.14.1}
     network_mode: host
     command: ["--config", "/etc/livekit.yaml"]
     volumes:
@@ -51,4 +53,5 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
     restart: unless-stopped

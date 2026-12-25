@@ -6,7 +6,8 @@
 #
 # Usage: scripts/setup.sh [options]
 #
-#   --moodle URL[,URL]  Moodle's address (its wwwroot), several comma-separated. Asked when not given.
+#   --moodle URL[,URL]  Moodle's address (its wwwroot), several comma-separated (only sites with the same
+#                       administrators: they share the secrets). Asked when not given.
 #   --ip ADDRESS        The IP address browsers use to reach this host, for voice (LIVEKIT_NODE_IP).
 #                       Asked when not given; this host's own address is offered.
 #   --compose           Set up for podman compose instead of the Quadlet units (the default).
@@ -33,7 +34,7 @@ SHOW=0
 YES=0
 
 usage() {
-    sed -n '7,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '7,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -133,6 +134,9 @@ for site in "${sites[@]}"; do
     esac
 done
 [[ -n "${ISSUERS}" ]] || die "Moodle's address is needed (--moodle)"
+if [[ "${ISSUERS}" == *,* ]]; then
+    printf 'setup: warning: sites on one stack share its secrets, so an administrator of one can act as anyone in the live rooms of the others. Only sites with the same administrators may share a stack; give others a stack each.\n' >&2
+fi
 
 # 2. The address browsers use for voice.
 if [[ ${VOICE} -eq 1 && -z "${NODE_IP}" ]]; then

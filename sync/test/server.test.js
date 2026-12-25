@@ -291,6 +291,43 @@ describe('expiry and grace', () => {
     });
 });
 
+describe('connections that do not behave', () => {
+    test('idle connections do not keep a newcomer out: the oldest is cut', async () => {
+        const server = await startServer({VRROOM_SYNC_MAX_PENDING: '2'});
+        try {
+            const idle = [await connect(server.url), await connect(server.url)];
+            const {client, welcome} = await joinAs(server, {sub: peerId(121), room: roomId(50)});
+            assert.equal(welcome.self.p, peerId(121));
+            assert.equal((await idle[0].closed).code, 1006);
+            assert.equal(idle[1].ws.readyState, 1, 'only as many as needed are cut');
+            // Someone who has joined is never cut for a newcomer.
+            const more = [await connect(server.url), await connect(server.url)];
+            assert.equal((await idle[1].closed).code, 1006);
+            assert.equal(client.ws.readyState, 1);
+            for (const one of [client, ...more]) {
+                one.close();
+            }
+        } finally {
+            await server.close();
+        }
+    });
+
+    test('an unfinished message in many pieces closes the connection (1008)', async () => {
+        const server = await startServer();
+        try {
+            const a = await joinAs(server, {sub: peerId(122), room: roomId(51)});
+            for (let i = 0; i < 40; i++) {
+                a.client.ws.send('x', {fin: false});
+            }
+            const closed = await Promise.race([a.client.closed, delay(2000)]);
+            assert.ok(closed, 'the connection is still open');
+            assert.equal(closed.code, 1008);
+        } finally {
+            await server.close();
+        }
+    });
+});
+
 describe('shutdown', () => {
     test('close() closes every socket with 1001', async () => {
         const server = await startServer();

@@ -36,7 +36,7 @@ export const LIMITS = Object.freeze({
     replay: Object.freeze({rate: 1, burst: 5}),
 });
 
-/** Global challenge limit: 10 per minute, burst 10. */
+/** Challenge limit of each site (its validly signed tests only): 10 per minute, burst 10. */
 export const CHALLENGE_LIMIT = Object.freeze({rate: 10 / 60, burst: 10});
 
 /** Dropped frames (all-frames bucket) within ABUSE_WINDOW_MS that end the session. */

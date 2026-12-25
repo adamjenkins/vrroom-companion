@@ -12,7 +12,7 @@ import {createExtensionHost, ROUTE_PREFIX} from './extensions.js';
 import {createLiveKitAdmin} from './livekit_admin.js';
 import {createLog} from './log.js';
 import {FEATURES, MAX_FRAME, PROTOCOL_VERSION, SERVER_VERSION, SUBPROTOCOL} from './protocol.js';
-import {Rooms} from './rooms.js';
+import {Rooms, VOICE_START_GRACE_MS} from './rooms.js';
 import {Session} from './session.js';
 
 /** WebSocket path. */
@@ -23,6 +23,12 @@ export const TIMERS = Object.freeze({sweepMs: 1000, pingMs: 15000, summaryMs: 60
 
 /** Time allowed for a graceful shutdown before remaining sockets are cut, in ms. */
 export const SHUTDOWN_MS = 4000;
+
+/** Most fragments of one WebSocket message. A browser sends the protocol's messages (at most MAX_FRAME bytes) in one. */
+export const MAX_FRAGMENTS = 16;
+
+/** Time a client has to answer a close before its socket is cut, in ms. */
+export const CLOSE_TIMEOUT_MS = 5000;
 
 /** Common response headers: JSON, never cached, no CORS (except /healthz, see healthCors). */
 const HEADERS = Object.freeze({
@@ -124,6 +130,7 @@ export const createServer = (config, options = {}) => {
         hooks: extensions,
         livekit,
         log,
+        voiceFrom: now() + VOICE_START_GRACE_MS,
     });
     const refusals = createRefusalLog(log, now);
     const startedAt = now();
@@ -160,19 +167,24 @@ export const createServer = (config, options = {}) => {
     const wss = new WebSocketServer({
         noServer: true,
         maxPayload: MAX_FRAME,
+        maxFragments: MAX_FRAGMENTS,
+        closeTimeout: CLOSE_TIMEOUT_MS,
         perMessageDeflate: false,
         clientTracking: true,
         handleProtocols: (set) => (set.has(SUBPROTOCOL) ? SUBPROTOCOL : false),
     });
 
-    const pendingCount = () => {
-        let count = 0;
-        for (const session of sessions) {
-            if (session.phase === 'pending') {
-                count += 1;
-            }
+    /**
+     * Make room for one more connection that has not said hello yet: at the limit the oldest of them is cut, so that idle
+     * connections cannot keep newcomers out.
+     */
+    const makeRoomForPending = () => {
+        // In the order they connected.
+        const pending = [...sessions].filter((session) => session.phase === 'pending');
+        for (const session of pending.slice(0, Math.max(0, pending.length - config.maxPending + 1))) {
+            refusals.report('join_refused', 'busy');
+            session.drop();
         }
-        return count;
     };
 
     const onRequest = (req, res) => {
@@ -249,7 +261,8 @@ export const createServer = (config, options = {}) => {
             refuseUpgrade(socket, 403, 'origin');
             return;
         }
-        if (wss.clients.size >= config.maxConnections || pendingCount() >= config.maxPending) {
+        makeRoomForPending();
+        if (wss.clients.size >= config.maxConnections) {
             refusals.report('join_refused', 'busy');
             refuseUpgrade(socket, 503, 'busy');
             return;

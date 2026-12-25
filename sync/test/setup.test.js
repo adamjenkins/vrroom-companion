@@ -62,6 +62,20 @@ const setup = (copy, args) => {
 const envOf = (file) => Object.fromEntries(readFileSync(file, 'utf8').split('\n')
     .filter((line) => /^[A-Z_]+=/.test(line)).map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
 
+test('every file names the same LiveKit version, 1.14.0 or later (livekit/livekit#5335)', () => {
+    const found = [];
+    for (const file of ['compose.yaml', '.env.example', 'quadlet/vrroom-livekit.container', 'README.md']) {
+        const text = readFileSync(join(REPO, file), 'utf8');
+        const tags = [...text.matchAll(/(?:livekit-server:(?:\$\{LIVEKIT_TAG:-)?|LIVEKIT_TAG=|`LIVEKIT_TAG` \| `)(v[0-9.]+)/g)]
+            .map((match) => match[1]);
+        assert.ok(tags.length > 0, `${file} names a version`);
+        found.push(...tags);
+    }
+    assert.equal(new Set(found).size, 1, found.join(' '));
+    const [major, minor] = found[0].slice(1).split('.').map(Number);
+    assert.ok(major > 1 || (major === 1 && minor >= 14), found[0]);
+});
+
 describe('scripts/setup.sh with podman compose', () => {
     let copy;
     before(() => {
@@ -76,6 +90,7 @@ describe('scripts/setup.sh with podman compose', () => {
         const env = envOf(join(copy.root, '.env'));
         assert.equal(env.VRROOM_SYNC_ISSUERS, 'https://moodle.example.edu/lms,https://moodle.example.edu/other');
         assert.equal(env.VRROOM_SYNC_ORIGINS, 'https://moodle.example.edu');
+        assert.match(out, /Only sites with the same administrators may share a stack/);
         assert.equal(env.LIVEKIT_NODE_IP, '203.0.113.5');
         assert.equal(env.LIVEKIT_API_URL, 'http://127.0.0.1:7880');
         assert.match(env.VRROOM_SYNC_SECRET, /^[0-9a-f]{64}$/);
@@ -101,6 +116,7 @@ describe('scripts/setup.sh with podman compose', () => {
         assert.equal(env.VRROOM_SYNC_MAX_ROOMS, '7');
         assert.equal(env.VRROOM_SYNC_ISSUERS, 'https://other.example.org');
         assert.equal(env.LIVEKIT_API_URL, '');
+        assert.doesNotMatch(out, /share a stack/, 'one site needs no warning');
         const backups = readdirSync(copy.root).filter((name) => name.startsWith('.env.backup-'));
         assert.equal(backups.length, 1);
         const backup = join(copy.root, backups[0]);

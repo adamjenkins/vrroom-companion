@@ -1,5 +1,36 @@
 # Changes
 
+## Unreleased
+
+Security fixes, for every running stack. Works with vrroomruntime_companion 0.2.6 and older as before.
+
+**What a running installation must change:** rebuild the `vrroom-sync` image and take the new LiveKit image.
+With compose, set `LIVEKIT_TAG=v1.14.1` in your `.env`: it still names the old version. With Quadlet, copy
+both unit files again (`quadlet/*.container`), run `systemctl --user daemon-reload` and restart both services. With your own
+nginx configuration, take over the new limits for `/sync` from `proxy/nginx.conf.example`.
+
+- **Security: the WebSocket library is updated** (ws 8.23.1 → 8.23.4). A client could make the service use up the
+  server's memory, or keep it busy, with one message sent in thousands of pieces (advisories GHSA-rx28-c24h-x234 and
+  GHSA-25qv-j4h4-x525, high). A message may now have at most 16 pieces.
+- **Security: LiveKit 1.14.1** (was 1.13.11). LiveKit's release 1.14.0 fixes ways in which a person in a voice room could
+  crash the voice server or appear under another identity, and advises everybody on 1.13.11 or older to upgrade.
+- **The voice channel follows the room.** The relay compares each voice channel with the people in the room about every 2
+  seconds and removes whoever is not in the room, so nobody can listen unseen or stay in voice after losing access. This
+  closes the gap named under 0.2.4. It needs the LiveKit admin settings (`LIVEKIT_API_URL`, key and secret).
+- **A mute holds when somebody connects to voice again.** It was applied again every 10 seconds; now a muted person who
+  connects anew is stopped within about a second. That second can still be heard.
+- **A teacher who loses the right to moderate or present loses it in the room too,** at the next renewal of their token
+  (within five minutes), and a change of the activity's settings for muting teachers and one-to-one talk arrives the same way.
+- **Strangers can no longer spoil the connection test.** Only tests signed by one of your Moodle sites count towards the limit
+  of 10 a minute, and each site has its own limit.
+- **Idle connections no longer keep people out.** When too many connections have not said who they are, the oldest is
+  cut instead of the newcomer being refused. The nginx example limits connections per address.
+- **Memory.** Somebody alone in a room who does not read what the relay sends is disconnected at 4 MB, as in fuller rooms, and
+  the services have a memory limit (1 GB for vrroom-sync, 2 GB for LiveKit).
+- **Several Moodle sites on one stack: only with the same administrators.** They share the secrets, so an administrator of
+  one can sign for the others. The README says so, and `scripts/setup.sh` warns when it is given more than one site.
+- **Node.js 22.24.0** as the base of the image (was 22.23.5).
+
 ## 0.2.4 (2026-12-24)
 
 For VR Makerspace with its molecule builder (image `localhost/vrroom-sync:0.2.4`). VR room and vrroomruntime_companion

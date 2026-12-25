@@ -19,7 +19,10 @@ The stack is deliberately thin:
 - It accepts a browser only with a **room token signed by the Moodle site** with the shared secret.
   Tokens live five minutes and are renewed through Moodle, which re-checks access each time, so a
   person who loses access (attempt finished, removed from the group, live mode off) is out within
-  about five minutes. Tokens carry a pseudonymous id and the name shown in
+  about five minutes, and one who only loses the right to moderate or present loses it at the next
+  renewal. With the LiveKit admin settings the voice channel follows the room: every 2 seconds
+  whoever is in it but not in the room is removed. Without them (`LIVEKIT_API_URL` empty) somebody can
+  stay in the voice channel unseen. Tokens carry a pseudonymous id and the name shown in
   the room, never the Moodle user id.
 - `vrroom-sync` logs counts and codes only: no names, ids, IP addresses, tokens or message contents.
 - A later phase adds a Hubs observer bot to `vrroom-sync` through its extension point
@@ -42,6 +45,7 @@ Moodle ── admin connection test ──► /healthz, /v1/challenge, LiveKit
 - [Install with Docker](#install-with-docker)
 - [Reverse proxy](#reverse-proxy)
 - [Configure Moodle](#configure-moodle)
+- [Several Moodle sites](#several-moodle-sites)
 - [Settings reference](#settings-reference)
 - [Voice and TURN](#voice-and-turn)
 - [Testing without TLS](#testing-without-tls)
@@ -115,7 +119,7 @@ Quadlet units, then prints the firewall ports, the reverse proxy to set up and w
 
 | Option | Meaning |
 |---|---|
-| `--moodle URL[,URL]` | Moodle's address (`wwwroot`), several comma-separated; asked when not given |
+| `--moodle URL[,URL]` | Moodle's address (`wwwroot`), several comma-separated ([only with the same administrators](#several-moodle-sites)); asked when not given |
 | `--ip ADDRESS` | The IP address browsers use to reach this host (behind NAT: the public one); asked when not given, this host's own address offered |
 | `--compose` | Set up for `podman compose` instead of the Quadlet units |
 | `--no-voice` | Rooms without voice: LiveKit is not set up or started |
@@ -147,7 +151,7 @@ Run everything as the ordinary user that will own the services (not root).
 
 3. Edit `.env`:
    - `VRROOM_SYNC_ISSUERS`: your Moodle `wwwroot` exactly as in Moodle's `config.php`, without a
-     trailing slash (several sites: comma-separated);
+     trailing slash (several sites: comma-separated, see [Several Moodle sites](#several-moodle-sites));
    - `LIVEKIT_NODE_IP`: the IP address browsers use to reach this host.
 
 4. Load the secrets into Podman and write the non-secret settings to
@@ -170,7 +174,7 @@ Run everything as the ordinary user that will own the services (not root).
 
    ```sh
    podman build -t localhost/vrroom-sync:0.2.4 sync
-   podman pull docker.io/livekit/livekit-server:v1.13.11
+   podman pull docker.io/livekit/livekit-server:v1.14.1
    ```
 
 7. Install the units and start them:
@@ -253,6 +257,8 @@ Examples: [`proxy/nginx.conf.example`](proxy/nginx.conf.example) and
 - Apache needs httpd 2.4.47 or later for `upgrade=websocket` (the example shows the older
   `mod_proxy_wstunnel` form too).
 - Voice (UDP and 7881/tcp) does not pass through the proxy.
+- The nginx example limits the connections of each client address on `/sync`; for Apache the example names a module that
+  can. Without such a limit one machine that opens connections fast enough can still keep others from joining.
 - vrroom-sync answers only the exact paths `/sync`, `/healthz` and `/v1/…`. If you publish it under a
   path prefix (Moodle's companion address `https://example.org/vrroom` means browsers open
   `wss://example.org/vrroom/sync` and Moodle calls `https://example.org/vrroom/healthz`), the proxy must
@@ -286,6 +292,13 @@ server at that address fails this check), that LiveKit answers and that it accep
 Teachers choose the run mode *Companion service* in the activity settings, switch *Live mode* on
 and choose the room size.
 
+## Several Moodle sites
+
+Only Moodle sites with the **same administrators** may share one stack. All sites of a stack use the same shared
+secret and LiveKit key, and Moodle shows them to its site administrators. Whoever knows them can sign a token in the
+name of any of the sites: enter its live rooms as a teacher, under any name, and manage their voice channels. Give every
+other site a stack of its own, with its own secrets, ports and addresses.
+
 ## Settings reference
 
 `.env` (compose) or `~/.config/vrroom-companion/vrroom-sync.env` plus Podman secrets (Quadlet):
@@ -293,20 +306,20 @@ and choose the room size.
 | Variable | Default | Meaning |
 |---|---|---|
 | `VRROOM_SYNC_SECRET` | (required) | Shared secret with Moodle, at least 32 characters, no spaces. |
-| `VRROOM_SYNC_ISSUERS` | (required) | Moodle `wwwroot` values allowed to issue tokens, comma-separated. |
+| `VRROOM_SYNC_ISSUERS` | (required) | Moodle `wwwroot` values allowed to issue tokens, comma-separated; [only sites with the same administrators](#several-moodle-sites). |
 | `VRROOM_SYNC_LISTEN` | `127.0.0.1:8090` | Listen address and port (port 1024–65535). The health checks connect to 127.0.0.1, so use `127.0.0.1` or `0.0.0.0`. If you change the port, change the proxy too. |
 | `VRROOM_SYNC_ORIGINS` | origins of the issuers | Browser origins allowed to open the WebSocket. |
 | `VRROOM_SYNC_MAX_ROOM_PEERS` | 50 | Largest room (2–100). |
 | `VRROOM_SYNC_MAX_ROOMS` | 1000 | Rooms at the same time. |
 | `VRROOM_SYNC_MAX_CONNECTIONS` | 2000 | WebSocket connections at the same time. |
-| `VRROOM_SYNC_MAX_PENDING` | 200 | Connections that have not sent their token yet. |
+| `VRROOM_SYNC_MAX_PENDING` | 200 | Connections that have not sent their token yet; at the limit the oldest is cut for a new one. |
 | `VRROOM_SYNC_POSE_HZ` | 15 | Position updates sent to each browser per second (1–30). |
 | `VRROOM_SYNC_GRACE_SECONDS` | 30 | Seconds before the others are told that a dropped connection has left (0–60). 30 lets a headset that was taken off for a moment, or a phone on weak Wi-Fi, come back without a leave and join. |
 | `VRROOM_SYNC_LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug`. |
 | `VRROOM_SYNC_EXTENSIONS` | empty | Extension modules (see `sync/extensions/README.md`). |
-| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, a person who leaves a room is also removed from its voice room, and one a teacher removed is removed from it again every 10 seconds. Empty: off. |
+| `LIVEKIT_API_URL` | `http://127.0.0.1:7880` | LiveKit's API for vrroom-sync. With the key and secret set, only people in the room stay in its voice channel, and a teacher's mute is enforced there (compared every 2 seconds, every second while somebody is muted or removed). Empty: off. |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | (generated) | LiveKit API credentials (also written into LiveKit's configuration). |
-| `LIVEKIT_TAG` | `v1.13.11` | LiveKit image tag for compose. The Quadlet unit names the tag itself. |
+| `LIVEKIT_TAG` | `v1.14.1` | LiveKit image tag for compose. The Quadlet unit names the tag itself. |
 | `LIVEKIT_NODE_IP` | (required for voice) | IP address LiveKit announces to browsers. |
 | `LIVEKIT_UDP_START`, `LIVEKIT_UDP_END` | 50000, 50199 | UDP range for voice. |
 
@@ -350,6 +363,8 @@ systemctl --user restart vrroom-sync vrroom-livekit
 # compose
 podman compose up -d --build                       # or: docker compose up -d --build
 ```
+
+An `.env` from an older version keeps its own `LIVEKIT_TAG`: compare it with `.env.example` after each `git pull`.
 
 To move to a newer LiveKit server, change `LIVEKIT_TAG` in `.env` and the `Image=` line of
 `quadlet/vrroom-livekit.container` together, then pull and restart.
@@ -445,5 +460,5 @@ Reconnection waits 1, 2, 4, 8, then 15 seconds between attempts and gives up aft
   configuration template follows LiveKit's documented configuration format.
 - **ws** (the WebSocket library of vrroom-sync) is under the **MIT** licence and installed from npm
   when the image is built (exact version in `sync/package-lock.json`).
-- The `node:22.23.5-alpine3.25` base image contains Node.js (MIT) and Alpine Linux packages under their own
+- The `node:22.24.0-alpine3.25` base image contains Node.js (MIT) and Alpine Linux packages under their own
   licences.

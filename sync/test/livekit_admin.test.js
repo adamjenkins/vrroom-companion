@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import http from 'node:http';
 import {test} from 'node:test';
-import {ADMIN_TOKEN_TTL, REMOVE_PATH, UPDATE_PATH, createLiveKitAdmin} from '../src/livekit_admin.js';
+import {ADMIN_TOKEN_TTL, PARTICIPANTS_PATH, REMOVE_PATH, UPDATE_PATH, createLiveKitAdmin} from '../src/livekit_admin.js';
 import {captureLog, peerId, roomId} from './helpers.js';
 
 const KEY = 'APItestkey0001';
@@ -16,9 +16,10 @@ const SECRET = 'livekit-secret-0123456789abcdef0123456789abcdef';
  * Start a fake LiveKit API on 127.0.0.1.
  *
  * @param {number} status Status to answer with.
+ * @param {string} answer Body of a 200 answer.
  * @returns {Promise<{url: string, requests: Object[], close: Function}>}
  */
-const fakeLiveKit = (status = 200) => new Promise((resolve) => {
+const fakeLiveKit = (status = 200, answer = '{}') => new Promise((resolve) => {
     const requests = [];
     const server = http.createServer((req, res) => {
         let body = '';
@@ -28,7 +29,7 @@ const fakeLiveKit = (status = 200) => new Promise((resolve) => {
         req.on('end', () => {
             requests.push({method: req.method, url: req.url, headers: req.headers, body});
             res.writeHead(status, {'Content-Type': 'application/json'});
-            res.end(status === 200 ? '{}' : '{"code":"not_found","msg":"participant not found"}');
+            res.end(status === 200 ? answer : '{"code":"not_found","msg":"participant not found"}');
         });
     });
     server.listen(0, '127.0.0.1', () => {
@@ -161,4 +162,37 @@ test('UpdateParticipant failures never throw, and nothing is sent without the ad
     } finally {
         await livekit.close();
     }
+});
+
+test('ListParticipants: who is in a voice room and who may publish; null without a usable answer', async () => {
+    const livekit = await fakeLiveKit(200, JSON.stringify({participants: [
+        {sid: 'PA_1', identity: peerId(1), permission: {can_subscribe: true, can_publish: true}},
+        {sid: 'PA_2', identity: peerId(2), permission: {can_subscribe: true, can_publish: false}},
+        {sid: 'PA_3', identity: peerId(3), permission: {canPublish: false}},
+        {sid: 'PA_4', identity: peerId(4)},
+        {sid: 'PA_5'},
+    ]}));
+    const {log, lines} = captureLog();
+    try {
+        const admin = createLiveKitAdmin({url: livekit.url, key: KEY, secret: SECRET}, {log});
+        assert.deepEqual(await admin.listParticipants(roomId(5)), [
+            {identity: peerId(1), canPublish: true}, {identity: peerId(2), canPublish: false},
+            {identity: peerId(3), canPublish: false}, {identity: peerId(4), canPublish: true},
+        ]);
+        const request = livekit.requests[0];
+        assert.equal(request.url, PARTICIPANTS_PATH);
+        assert.deepEqual(JSON.parse(request.body), {room: roomId(5)});
+        assert.deepEqual(payloadOf(request.headers.authorization.replace(/^Bearer /, '')).video,
+            {roomAdmin: true, room: roomId(5)});
+    } finally {
+        await livekit.close();
+    }
+    for (const answer of [async () => new Response('{}', {status: 503}), async () => new Response('not json'), async () => {
+        throw new Error('ECONNREFUSED');
+    }]) {
+        const admin = createLiveKitAdmin({url: 'http://127.0.0.1:9', key: KEY, secret: SECRET}, {log, fetch: answer});
+        assert.equal(await admin.listParticipants(roomId(5)), null);
+    }
+    assert.equal(await createLiveKitAdmin({}).listParticipants(roomId(5)), null);
+    assert.ok(lines.length === 3 && lines.every((line) => JSON.parse(line).level === 'debug' && !line.includes(roomId(5))));
 });

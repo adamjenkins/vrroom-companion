@@ -29,6 +29,8 @@ HealthInterval=30s
 
 [Service]
 Restart=always
+# Only this service ends (and starts again) when it uses more, not the whole host.
+MemoryMax=1G
 
 [Install]
 WantedBy=default.target
