@@ -32,10 +32,10 @@ const atLeast = (a, b) => {
     return true;
 };
 
-test('ws is 8.23.1 or later (GHSA-37g9-w4hg-h9qr: unbounded automatic pongs exhaust memory up to 8.22.2)', () => {
+test('ws is 8.23.4 or later (GHSA-rx28-c24h-x234 and GHSA-25qv-j4h4-x525: fragments and tiny chunks)', () => {
     const require = createRequire(import.meta.url);
     const installed = JSON.parse(readFileSync(require.resolve('ws/package.json'), 'utf8')).version;
-    assert.ok(atLeast(installed, '8.23.1'), `installed ws ${installed}`);
+    assert.ok(atLeast(installed, '8.23.4'), `installed ws ${installed}`);
     const declared = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).dependencies.ws;
-    assert.ok(atLeast(declared, '8.23.1'), `package.json ws ${declared}`);
+    assert.ok(atLeast(declared, '8.23.4'), `package.json ws ${declared}`);
 });

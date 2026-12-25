@@ -3,7 +3,7 @@
 # Image of the vrroom-sync room sync service (build: podman build -t localhost/vrroom-sync:0.2.4 sync).
 # Pinned to one Node.js and Alpine release, so that a rebuild gives the same base; move it up on purpose
 # (newer tags: https://hub.docker.com/_/node). Another base for one build: --build-arg NODE_IMAGE=...
-ARG NODE_IMAGE=docker.io/library/node:22.23.5-alpine3.25
+ARG NODE_IMAGE=docker.io/library/node:22.24.0-alpine3.25
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
