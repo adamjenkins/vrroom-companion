@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.5 (2026-12-26)
 
 **Security update for every running stack: please install it soon.** This note says what to do and what changes. How the
 faults could be used is left out, so that sites have time to update.

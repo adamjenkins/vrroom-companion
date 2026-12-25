@@ -5,6 +5,8 @@ All notable changes to this stack are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-26
+
 What an administrator must do is in CHANGES.md.
 
 ### Security
